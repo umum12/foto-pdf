@@ -59,6 +59,7 @@
     });
   }
 
+  var h_ = h;
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
 
@@ -699,11 +700,10 @@
   var settingsDirty = false;
 
   function readSettingsForm() {
-    var per = $('input[name="perpage"]:checked');
     return PDF.normalizeSettings({
       title: $('#set-title').value,
       tagline: $('#set-tagline').value,
-      perPage: per ? per.value : state.project.pdfSettings.perPage,
+      perPage: $('#set-perpage').value,
       margin: $('#set-margin').value,
       border: $('#set-border').checked,
       showTimestamp: $('#set-timestamp').checked
@@ -713,11 +713,72 @@
   function writeSettingsForm(s) {
     $('#set-title').value = s.title;
     $('#set-tagline').value = s.tagline;
-    $$('input[name="perpage"]').forEach(function (r) { r.checked = (Number(r.value) === s.perPage); });
+    syncPerPageControls(s.perPage);
     $('#set-margin').value = String(s.margin);
     $('#set-margin-out').textContent = s.margin + ' mm';
     $('#set-border').checked = s.border;
     $('#set-timestamp').checked = s.showTimestamp;
+  }
+
+  function syncPerPageControls(n) {
+    $('#set-perpage').value = String(n);
+    $('#set-perpage-out').textContent = String(n);
+    $$('#perpage-chips .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', Number(b.getAttribute('data-n')) === n ? 'true' : 'false');
+    });
+  }
+
+  function setPerPage(n) {
+    var r = $('#set-perpage');
+    r.value = String(clamp(n, PDF.MIN_PER_PAGE, PDF.MAX_PER_PAGE));
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function pct(v) { return (Math.round(v * 1000) / 1000) + '%'; }
+
+  /* Gambar kecil susunan halaman A4 sesuai layout yang benar-benar akan dicetak. */
+  function renderMini(L, showTs) {
+    var box = $('#layout-mini');
+    box.textContent = '';
+    var W = PDF.PAPER_W, H = 296;
+    function bar(cls, x, y, w, h) {
+      var d = h_('div', { class: cls });
+      d.style.left = pct(x / W * 100); d.style.top = pct(y / H * 100);
+      d.style.width = pct(w / W * 100); d.style.height = pct(h / H * 100);
+      box.appendChild(d);
+      return d;
+    }
+    var s = L.settings;
+    var hx = L.m, hw = W - 2 * L.m, hy = L.m;
+    if (s.title) { bar('mini-bar title', W / 2 - hw * 0.3, hy + 0.8, hw * 0.6, 3.2); hy += 7; }
+    if (s.tagline) { bar('mini-bar', W / 2 - hw * 0.22, hy + 0.5, hw * 0.44, 2.2); }
+    var fit = PDF.fitInBox(L.refRatio, L.boxW, L.boxH);
+    var portrait = L.refRatio < 1;
+    for (var i = 0; i < L.perPage; i++) {
+      var r = Math.floor(i / L.cols), c = i % L.cols;
+      var inRow = Math.min(L.cols, L.perPage - r * L.cols);
+      var rowW = inRow * L.cellW + (inRow - 1) * L.gap;
+      var x0 = L.m + (L.innerW - rowW) / 2 + c * (L.cellW + L.gap);
+      var y0 = L.gridTop + r * (L.cellH + L.gap);
+      var ph = bar('mini-photo' + (portrait ? ' p' : ''), x0 + (L.cellW - fit.w) / 2, y0 + L.bw + (L.boxH - fit.h) / 2, fit.w, fit.h);
+      if (!showTs) ph.style.border = 'none';
+      if (showTs && L.cap.h) bar('mini-cap', x0 + L.cellW * 0.15, y0 + L.cellH - L.cap.h + 0.4, L.cellW * 0.7, Math.max(0.9, L.cap.h * 0.45));
+    }
+  }
+
+  function refreshLayoutInfo() {
+    var s = state.project.pdfSettings;
+    var n = state.photos.length;
+    var L = PDF.chooseLayout(s, state.photos);
+    renderMini(L, s.showTimestamp);
+    var fit = PDF.fitInBox(L.refRatio, L.boxW, L.boxH);
+    $('#layout-desc').textContent = 'Susunan otomatis: ' + L.cols + ' kolom × ' + L.rows + ' baris. Ukuran foto ±' +
+      Math.round(fit.w) + '×' + Math.round(fit.h) + ' mm.';
+    var notes = [];
+    if (s.showTimestamp && L.cap.lines === 2) notes.push('Keterangan waktu dibuat 2 baris agar muat.');
+    if (Math.min(fit.w, fit.h) < 25) notes.push('Foto cukup kecil; periksa keterbacaan di pratinjau cetak.');
+    if (n && n < s.perPage) notes.push('Foto hanya ' + n + ', kurang dari ' + s.perPage + ' per halaman; ukuran foto tetap mengikuti susunan ini.');
+    $('#layout-note').textContent = notes.join(' ');
   }
 
   function refreshSettingsView() {
@@ -727,12 +788,14 @@
     $('#set-estimate').textContent = n
       ? n + ' foto menjadi ' + PDF.estimatePages(n, s.perPage) + ' halaman'
       : 'belum ada foto';
+    refreshLayoutInfo();
   }
 
   function onSettingsInput() {
     var s = readSettingsForm();
     state.project.pdfSettings = s;
     $('#set-margin-out').textContent = s.margin + ' mm';
+    syncPerPageControls(s.perPage);
     settingsDirty = true;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flushSettings, 400);
@@ -796,6 +859,8 @@
     root.textContent = '';
     if (state.printImages) { state.printImages.revoke(); state.printImages = null; }
     $('#print-busy').hidden = true;
+    $('#print-info').textContent = '';
+    $('#btn-print-now').disabled = true;
     document.title = originalTitle;
   }
 
@@ -963,6 +1028,12 @@
     initEditDialog();
 
     // Pengaturan
+    $('#perpage-dec').addEventListener('click', function () { setPerPage(Number($('#set-perpage').value) - 1); });
+    $('#perpage-inc').addEventListener('click', function () { setPerPage(Number($('#set-perpage').value) + 1); });
+    $('#perpage-chips').addEventListener('click', function (ev) {
+      var b = ev.target.closest && ev.target.closest('button[data-n]');
+      if (b) setPerPage(Number(b.getAttribute('data-n')));
+    });
     $('#settings-form').addEventListener('input', onSettingsInput);
     $('#settings-form').addEventListener('change', onSettingsInput);
 

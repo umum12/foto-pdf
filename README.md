@@ -29,7 +29,7 @@ Setelah dibuka sekali dengan internet, aplikasi bisa dipakai tanpa koneksi.
 1. Simpan foto dari WhatsApp ke galeri HP.
 2. Buka aplikasi → **Upload Foto** → pilih 20–40 foto sekaligus.
 3. **Kelola Foto**: periksa timestamp, edit, ganti, hapus, dan atur urutan (tombol naik/turun, atau seret di desktop; kolom **Posisi urutan** di dialog Edit untuk memindahkan jauh).
-4. **Pengaturan PDF**: isi judul dan tagline, pilih jumlah foto per halaman (1–6), margin, border, dan tampil/sembunyi timestamp.
+4. **Pengaturan PDF**: isi judul dan tagline, pilih jumlah foto per halaman (**1–24**, lewat tombol −/+, slider, atau pilihan cepat), margin, border, dan tampil/sembunyi timestamp. Pratinjau mini menunjukkan susunan halaman yang akan dicetak.
 5. **Generate PDF**: aplikasi menyusun halaman lalu membuka pratinjau cetak bawaan browser. Pilih **Save as PDF** (atau printer fisik), kertas **A4**, orientasi **Portrait**, skala **100%**.
 6. Kirim PDF ke PC lewat WhatsApp, kabel data, atau cara lain, lalu cetak.
 
@@ -62,7 +62,10 @@ Data hanya tersimpan di browser perangkat ini. Lakukan backup rutin; data bisa h
 
 - Foto asli disimpan apa adanya di IndexedDB dan di backup (tanpa kompresi ulang). Hanya saat menyusun halaman cetak, foto yang resolusinya jauh melebihi kebutuhan diperkecil sementara ke ±300 dpi pada ukuran tampilnya di kertas (batas 1200–2400 px sisi terpanjang), supaya memori HP dan ukuran PDF tetap wajar. Contoh: 40 foto 12 MP dengan 4 foto per halaman menghasilkan PDF sekitar 8 MB. Foto yang resolusinya sudah mendekati kebutuhan dipakai tanpa perubahan.
 - Tata letak dihitung dalam milimeter dengan `@page { size: A4 portrait; margin: 0 }`; margin halaman diatur lewat pengaturan aplikasi (5–25 mm). Header, timestamp, dan nomor halaman ikut tercetak; elemen antarmuka aplikasi tidak.
-- Tata letak per jumlah foto: 1 dan 2 foto bersusun satu kolom; 3–6 foto memakai dua kolom (2×2 atau 2×3). Halaman terakhir memakai ukuran sel yang sama dan tidak memaksakan kotak kosong.
+- **Layout otomatis 1–24 foto per halaman.** Untuk jumlah yang dipilih, aplikasi mencoba semua susunan kolom × baris (sampai 8 kolom) dan memilih yang menghasilkan foto paling besar, dihitung dari rasio foto yang sebenarnya. Foto landscape cenderung mendapat lebih banyak baris (contoh 24 foto: 4 kolom × 6 baris), foto portrait lebih banyak kolom (6 kolom × 4 baris). Rasio asli foto selalu dipertahankan; foto tidak dipotong atau ditarik.
+- **Keterbacaan saat foto banyak:** jarak antarfoto mengecil bertahap (4 → 3 → 2,5 mm), ukuran huruf timestamp menyesuaikan lebar sel (maksimum 8,5 pt), dan bila sel terlalu sempit timestamp dibuat dua baris (tanggal / jam). Aplikasi memberi peringatan bila foto menjadi sangat kecil (di bawah ±25 mm).
+- Halaman terakhir memakai ukuran sel yang sama dengan halaman lain, baris terakhir yang tidak penuh dipusatkan, dan tidak ada kotak kosong untuk foto yang tidak ada.
+- Pengaturan lama (1–6 foto per halaman) tetap valid saat Restore atau pembaruan aplikasi.
 - Format foto: JPG, PNG, WebP. HEIC/HEIF tidak didukung browser; ubah dulu ke JPG.
 - ZIP64 (arsip di atas 4 GB) tidak didukung.
 - Memperbarui aplikasi: unggah file baru ke repository. Service worker memuat versi terbaru pada pembukaan berikutnya. Untuk memaksa pembersihan cache lama, ubah `CACHE_VERSION` di `sw.js`.

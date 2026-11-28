@@ -1,6 +1,10 @@
 /* pdf.js — Layout halaman A4 Portrait untuk dicetak / disimpan sebagai PDF
  * lewat mekanisme print bawaan browser (window.print + @media print + @page).
  *
+ * Jumlah foto per halaman fleksibel (1–24). Susunan kolom × baris dipilih otomatis:
+ * semua kemungkinan dicoba, lalu dipilih yang menghasilkan foto paling besar
+ * (dihitung dari rasio foto yang sebenarnya, jadi landscape/portrait ikut dipertimbangkan).
+ *
  * Seluruh ukuran dihitung dalam milimeter agar hasilnya konsisten di HP maupun PC.
  * Rasio foto selalu dipertahankan (tidak dipotong, tidak ditarik).
  */
@@ -12,18 +16,20 @@
   var PRINT_DPI = 300;       // resolusi efektif target di kertas
   var MIN_PRINT_EDGE = 1200; // px
   var MAX_PRINT_EDGE = 2400; // px — batas atas demi memori HP; foto asli di database tidak diubah
-  var GAP = 4;               // mm antarfoto
   var FOOTER_H = 6;          // mm
   var GRID_TOP_GAP = 3;      // mm antara garis header dan foto
+  var MIN_PER_PAGE = 1;
+  var MAX_PER_PAGE = 24;
+  var MAX_COLS = 8;
+  var DEFAULT_RATIO = 4 / 3;
 
-  var GRIDS = {
-    1: { cols: 1, rows: 1 },
-    2: { cols: 1, rows: 2 },
-    3: { cols: 2, rows: 2 },
-    4: { cols: 2, rows: 2 },
-    5: { cols: 2, rows: 3 },
-    6: { cols: 2, rows: 3 }
-  };
+  // Lebar teks keterangan waktu dalam satuan em (Arial, angka ≈ 0,56 em).
+  var CAP_EM_ONE_LINE = 15;  // "28 November 2026 | 08:35:12"
+  var CAP_EM_TWO_LINE = 9;   // "28 November 2026"
+  var PT_PER_MM = 72 / 25.4;
+  var CAP_MAX_PT = 8.5;
+  var CAP_MIN_ONE_LINE_PT = 7;  // di bawah ini pindah ke dua baris
+  var CAP_MAX_TWO_LINE_PT = 8;
 
   var DEFAULTS = {
     title: 'Dokumentasi Pengiriman',
@@ -40,7 +46,7 @@
     var d = Object.assign({}, DEFAULTS, s || {});
     var per = Math.round(Number(d.perPage));
     var mar = Number(d.margin);
-    d.perPage = clamp(isFinite(per) ? per : DEFAULTS.perPage, 1, 6);
+    d.perPage = clamp(isFinite(per) ? per : DEFAULTS.perPage, MIN_PER_PAGE, MAX_PER_PAGE);
     d.margin = clamp(isFinite(mar) ? mar : DEFAULTS.margin, 5, 25);
     d.border = !!d.border;
     d.showTimestamp = !!d.showTimestamp;
@@ -57,32 +63,88 @@
     return (s.title ? 7 : 0) + (s.tagline ? 4.5 : 0) + 4 + 3;
   }
 
-  /* Seluruh ukuran tata letak (mm). Dipakai render() dan prepareImages(). */
-  function layoutFor(s) {
-    var grid = GRIDS[s.perPage];
+  /* Jarak antarfoto: makin padat makin rapat, tetapi tetap konsisten. */
+  function gapFor(perPage) {
+    return perPage > 12 ? 2.5 : perPage > 6 ? 3 : 4;
+  }
+
+  /* Ukuran tampil (mm) foto dengan rasio tertentu di dalam kotak, tanpa memotong/menarik. */
+  function fitInBox(ratio, boxW, boxH) {
+    if (boxW <= 0 || boxH <= 0) return { w: 0, h: 0 };
+    var w = boxW, h = w / ratio;
+    if (h > boxH) { h = boxH; w = h * ratio; }
+    return { w: w, h: h };
+  }
+
+  /* Keterangan waktu: satu baris bila cukup lebar, kalau tidak dua baris (tanggal / jam).
+   * Ukuran huruf menyesuaikan lebar sel supaya tidak terpotong dan tetap terbaca. */
+  function captionSpec(s, cellW) {
+    if (!s.showTimestamp) return { lines: 0, pt: 0, h: 0, gap: 0 };
+    var onePt = Math.min(CAP_MAX_PT, cellW * PT_PER_MM / CAP_EM_ONE_LINE);
+    var lines = 1, pt = onePt;
+    if (onePt < CAP_MIN_ONE_LINE_PT) {
+      lines = 2;
+      pt = Math.min(CAP_MAX_TWO_LINE_PT, cellW * PT_PER_MM / CAP_EM_TWO_LINE);
+    }
+    var lineMm = pt / PT_PER_MM * 1.25;
+    return { lines: lines, pt: Math.round(pt * 100) / 100, h: lines * lineMm + 0.6, gap: 1 };
+  }
+
+  /* Hitung layout untuk satu pilihan kolom. */
+  function layoutForCols(s, cols, ratios) {
+    var per = s.perPage;
+    var rows = Math.ceil(per / cols);
+    var gap = gapFor(per);
     var m = s.margin;
     var hdrH = headerHeight(s);
     var innerW = PAPER_W - 2 * m;
     var innerH = PAGE_BOX_H - 2 * m;
     var gridH = innerH - hdrH - FOOTER_H - GRID_TOP_GAP;
-    var cellW = (innerW - GAP * (grid.cols - 1)) / grid.cols;
-    var cellH = (gridH - GAP * (grid.rows - 1)) / grid.rows;
-    var capH = s.showTimestamp ? 5 : 0;
-    var capGap = s.showTimestamp ? 1 : 0;
+    var cellW = (innerW - gap * (cols - 1)) / cols;
+    var cellH = (gridH - gap * (rows - 1)) / rows;
+    var cap = captionSpec(s, cellW);
     var bw = s.border ? 0.3 : 0;
+    var boxW = cellW - 2 * bw;
+    var boxH = cellH - cap.h - cap.gap - 2 * bw;
+    var area = 0, minSide = Infinity;
+    ratios.forEach(function (r) {
+      var f = fitInBox(r, boxW, boxH);
+      area += f.w * f.h;
+      minSide = Math.min(minSide, f.w, f.h);
+    });
     return {
-      grid: grid, m: m, hdrH: hdrH, gridH: gridH, cellW: cellW, cellH: cellH,
-      capH: capH, capGap: capGap, bw: bw,
-      boxW: cellW - 2 * bw,
-      boxH: cellH - capH - capGap - 2 * bw
+      perPage: per, cols: cols, rows: rows, gap: gap, m: m, hdrH: hdrH, gridH: gridH,
+      gridTop: m + hdrH + GRID_TOP_GAP, innerW: innerW,
+      cellW: cellW, cellH: cellH, cap: cap, bw: bw, boxW: boxW, boxH: boxH,
+      empty: cols * rows - per,
+      score: area / ratios.length,
+      minSide: minSide === Infinity ? 0 : minSide
     };
   }
 
-  /* Ukuran tampil (mm) foto dengan rasio tertentu di dalam kotak, tanpa memotong/menarik. */
-  function fitInBox(ratio, boxW, boxH) {
-    var w = boxW, h = w / ratio;
-    if (h > boxH) { h = boxH; w = h * ratio; }
-    return { w: w, h: h };
+  function ratioOf(p) {
+    return (p && p.width && p.height) ? p.width / p.height : DEFAULT_RATIO;
+  }
+
+  /* Pilih susunan terbaik: rata-rata luas foto terbesar; seri → lebih sedikit slot kosong,
+   * lalu lebih sedikit kolom. `photos` boleh kosong (dipakai untuk pratinjau pengaturan). */
+  function chooseLayout(settingsIn, photos) {
+    var s = normalizeSettings(settingsIn);
+    var ratios = (photos && photos.length ? photos : []).map(ratioOf);
+    if (!ratios.length) ratios = [DEFAULT_RATIO];
+    var best = null;
+    var maxCols = Math.min(s.perPage, MAX_COLS);
+    for (var c = 1; c <= maxCols; c++) {
+      var L = layoutForCols(s, c, ratios);
+      if (!best) { best = L; continue; }
+      var d = L.score - best.score;
+      var eps = best.score * 0.002;
+      if (d > eps || (Math.abs(d) <= eps && L.empty < best.empty)) best = L;
+    }
+    best.settings = s;
+    var avg = ratios.reduce(function (a, r) { return a + r; }, 0) / ratios.length;
+    best.refRatio = avg;
+    return best;
   }
 
   function tick() {
@@ -93,15 +155,14 @@
    * (±300 dpi pada ukuran tampil di halaman) diperkecil sementara agar memori HP
    * dan ukuran PDF tetap wajar. Foto asli di database tidak pernah diubah. */
   function prepareImages(photos, settingsIn, onProgress) {
-    var L = layoutFor(normalizeSettings(settingsIn));
+    var L = chooseLayout(settingsIn, photos);
     var map = new Map();
     var urls = [];
     var failed = 0;
     var chain = Promise.resolve();
     photos.forEach(function (p, i) {
       chain = chain.then(function () {
-        var ratio = (p.width && p.height) ? p.width / p.height : 4 / 3;
-        var fit = fitInBox(ratio, L.boxW, L.boxH);
+        var fit = fitInBox(ratioOf(p), L.boxW, L.boxH);
         var target = clamp(Math.ceil(Math.max(fit.w, fit.h) / 25.4 * PRINT_DPI), MIN_PRINT_EDGE, MAX_PRINT_EDGE);
         var edge = Math.max(p.width || 0, p.height || 0);
         var getBlob = edge > target * 1.3
@@ -148,14 +209,31 @@
     return d;
   }
 
-  /* Bangun semua halaman ke dalam `root`. Mengembalikan { pages }. */
+  function buildCaption(p, cap) {
+    var c = el('figcaption', 'pg-cap');
+    c.style.height = mm(cap.h);
+    c.style.fontSize = cap.pt + 'pt';
+    c.style.marginTop = mm(cap.gap);
+    c.style.lineHeight = mm(cap.h / cap.lines);
+    if (p.timestamp == null) return c;
+    var full = global.Photo.formatTimestamp(p.timestamp);
+    if (cap.lines === 2) {
+      var parts = full.split(' | ');
+      c.appendChild(el('div', 'pg-cap-line', parts[0]));
+      c.appendChild(el('div', 'pg-cap-line', parts[1] || ''));
+    } else {
+      c.textContent = full;
+    }
+    return c;
+  }
+
+  /* Bangun semua halaman ke dalam `root`. Mengembalikan { pages, layout }. */
   function render(root, photos, settingsIn, images, generatedMs) {
     var s = normalizeSettings(settingsIn);
     root.textContent = '';
 
-    var L = layoutFor(s);
-    var grid = L.grid, m = L.m, hdrH = L.hdrH, gridH = L.gridH, cellW = L.cellW, cellH = L.cellH;
-    var capH = L.capH, capGap = L.capGap, boxW = L.boxW, boxH = L.boxH;
+    var L = chooseLayout(s, photos);
+    var m = L.m;
 
     var groups = [];
     for (var i = 0; i < photos.length; i += s.perPage) groups.push(photos.slice(i, i + s.perPage));
@@ -167,28 +245,27 @@
       page.style.padding = mm(m);
 
       var header = el('header', 'pg-header');
-      header.style.height = mm(hdrH);
+      header.style.height = mm(L.hdrH);
       if (s.title) header.appendChild(el('div', 'pg-title', s.title));
       if (s.tagline) header.appendChild(el('div', 'pg-tagline', s.tagline));
       header.appendChild(el('div', 'pg-meta', 'Dibuat: ' + generated));
       page.appendChild(header);
 
       var gridEl = el('div', 'pg-grid');
-      gridEl.style.height = mm(gridH);
+      gridEl.style.height = mm(L.gridH);
       gridEl.style.marginTop = mm(GRID_TOP_GAP);
-      gridEl.style.gap = mm(GAP);
+      gridEl.style.gap = mm(L.gap);
 
-      for (var r = 0; r * grid.cols < group.length; r++) {
+      for (var r = 0; r * L.cols < group.length; r++) {
         var row = el('div', 'pg-row');
-        row.style.height = mm(cellH);
-        row.style.gap = mm(GAP);
-        group.slice(r * grid.cols, (r + 1) * grid.cols).forEach(function (p) {
+        row.style.height = mm(L.cellH);
+        row.style.gap = mm(L.gap);
+        group.slice(r * L.cols, (r + 1) * L.cols).forEach(function (p) {
           var cell = el('figure', 'pg-cell');
-          cell.style.width = mm(cellW);
-          cell.style.height = mm(cellH);
+          cell.style.width = mm(L.cellW);
+          cell.style.height = mm(L.cellH);
 
-          var ratio = (p.width && p.height) ? p.width / p.height : 4 / 3;
-          var fit = fitInBox(ratio, boxW, boxH);
+          var fit = fitInBox(ratioOf(p), L.boxW, L.boxH);
           var w = fit.w, h = fit.h;
 
           var url = images.map.get(p.id);
@@ -206,13 +283,7 @@
             cell.appendChild(placeholder(w, h, s.border ? 'bordered' : ''));
           }
 
-          if (s.showTimestamp) {
-            var cap = el('figcaption', 'pg-cap', p.timestamp != null ? global.Photo.formatTimestamp(p.timestamp) : '');
-            cap.style.height = mm(capH);
-            cap.style.lineHeight = mm(capH);
-            cap.style.marginTop = mm(capGap);
-            cell.appendChild(cap);
-          }
+          if (s.showTimestamp) cell.appendChild(buildCaption(p, L.cap));
           row.appendChild(cell);
         });
         gridEl.appendChild(row);
@@ -230,7 +301,7 @@
       root.appendChild(page);
     });
 
-    return { pages: total };
+    return { pages: total, layout: L };
   }
 
   /* Tunggu semua gambar selesai di-decode. Gambar gagal diganti placeholder.
@@ -252,11 +323,14 @@
 
   global.PDF = {
     DEFAULTS: DEFAULTS,
-    GRIDS: GRIDS,
+    MIN_PER_PAGE: MIN_PER_PAGE,
+    MAX_PER_PAGE: MAX_PER_PAGE,
     MAX_PRINT_EDGE: MAX_PRINT_EDGE,
     PAPER_W: PAPER_W,
     normalizeSettings: normalizeSettings,
     estimatePages: estimatePages,
+    chooseLayout: chooseLayout,
+    fitInBox: fitInBox,
     prepareImages: prepareImages,
     render: render,
     settle: settle

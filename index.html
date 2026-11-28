@@ -112,17 +112,32 @@
         <label class="field"><span>Tagline</span>
           <input id="set-tagline" type="text" maxlength="120" placeholder="Keterangan singkat (boleh kosong)"></label>
 
-        <fieldset class="field">
-          <legend>Jumlah foto per halaman</legend>
-          <div class="segmented" id="set-perpage" role="radiogroup" aria-label="Jumlah foto per halaman">
-            <label class="seg"><input type="radio" name="perpage" value="1"><span>1</span></label>
-            <label class="seg"><input type="radio" name="perpage" value="2"><span>2</span></label>
-            <label class="seg"><input type="radio" name="perpage" value="3"><span>3</span></label>
-            <label class="seg"><input type="radio" name="perpage" value="4"><span>4</span></label>
-            <label class="seg"><input type="radio" name="perpage" value="5"><span>5</span></label>
-            <label class="seg"><input type="radio" name="perpage" value="6"><span>6</span></label>
+        <div class="field perpage">
+          <span id="perpage-label">Jumlah foto per halaman: <output id="set-perpage-out" for="set-perpage">4</output></span>
+          <div class="stepper">
+            <button type="button" id="perpage-dec" class="btn tonal step" aria-label="Kurangi jumlah foto per halaman">&minus;</button>
+            <input id="set-perpage" type="range" min="1" max="24" step="1" aria-labelledby="perpage-label">
+            <button type="button" id="perpage-inc" class="btn tonal step" aria-label="Tambah jumlah foto per halaman">+</button>
           </div>
-        </fieldset>
+          <div class="chips" id="perpage-chips" role="group" aria-label="Pilihan cepat jumlah foto per halaman">
+            <button type="button" class="chip" data-n="1">1</button>
+            <button type="button" class="chip" data-n="2">2</button>
+            <button type="button" class="chip" data-n="4">4</button>
+            <button type="button" class="chip" data-n="6">6</button>
+            <button type="button" class="chip" data-n="9">9</button>
+            <button type="button" class="chip" data-n="12">12</button>
+            <button type="button" class="chip" data-n="16">16</button>
+            <button type="button" class="chip" data-n="20">20</button>
+            <button type="button" class="chip" data-n="24">24</button>
+          </div>
+          <div class="layout-preview">
+            <div id="layout-mini" class="mini-page" role="img" aria-label="Pratinjau susunan foto pada halaman A4"></div>
+            <div class="layout-text">
+              <p id="layout-desc" class="small"></p>
+              <p id="layout-note" class="small muted"></p>
+            </div>
+          </div>
+        </div>
 
         <label class="field"><span>Margin halaman: <output id="set-margin-out">10 mm</output></span>
           <input id="set-margin" type="range" min="5" max="25" step="1"></label>
