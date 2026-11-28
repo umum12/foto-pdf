@@ -1,0 +1,93 @@
+# Dokumentasi Pengiriman
+
+Aplikasi web (PWA) untuk mengubah kumpulan foto bukti pengiriman koran atau dokumen menjadi **PDF A4 Portrait** yang rapi dan siap cetak. Seluruh proses berjalan di HP/PC pengguna: tanpa login, tanpa server, tanpa upload foto.
+
+- Penyimpanan: IndexedDB (local-first), data tetap ada setelah aplikasi ditutup.
+- Teknologi: HTML, CSS, JavaScript vanilla, Service Worker, Web App Manifest. Tidak memakai library eksternal.
+- Hosting: GitHub Pages (situs statis).
+
+## Cara deployment ke GitHub Pages
+
+1. Buat repository baru di GitHub (misalnya `dokumentasi-pengiriman`), publik atau privat sesuai paket akun Anda.
+2. Ekstrak `dokumentasi-pengiriman.zip`. Semua file berada langsung di root ZIP, jadi isinya bisa langsung dimasukkan ke root repository:
+   `index.html`, `style.css`, `script.js`, `db.js`, `photo.js`, `pdf.js`, `backup.js`, `manifest.json`, `sw.js`, `README.md`, dan folder `icons/`.
+3. Unggah semua file tersebut ke repository (tombol **Add file → Upload files**, atau lewat `git add . && git commit && git push`).
+4. Buka **Settings → Pages**. Pada **Build and deployment**, pilih **Deploy from a branch**, branch `main`, folder `/ (root)`, lalu **Save**.
+5. Tunggu 1–2 menit. Alamat aplikasi: `https://<username>.github.io/<nama-repository>/`.
+
+Semua alamat dalam aplikasi bersifat relatif, jadi aplikasi berjalan baik di subfolder `/<nama-repository>/` maupun di domain sendiri.
+
+## Memasang sebagai aplikasi (PWA)
+
+- **Android (Chrome):** buka alamat aplikasi, lalu tekan tombol **Pasang aplikasi ke layar utama** di halaman utama, atau menu ⋮ → **Instal aplikasi** / **Tambahkan ke layar utama**.
+- **Desktop (Chrome/Edge):** klik ikon pasang di ujung kanan kolom alamat, atau menu → **Instal Dokumentasi Pengiriman**.
+
+Setelah dibuka sekali dengan internet, aplikasi bisa dipakai tanpa koneksi.
+
+## Cara memakai
+
+1. Simpan foto dari WhatsApp ke galeri HP.
+2. Buka aplikasi → **Upload Foto** → pilih 20–40 foto sekaligus.
+3. **Kelola Foto**: periksa timestamp, edit, ganti, hapus, dan atur urutan (tombol naik/turun, atau seret di desktop; kolom **Posisi urutan** di dialog Edit untuk memindahkan jauh).
+4. **Pengaturan PDF**: isi judul dan tagline, pilih jumlah foto per halaman (1–6), margin, border, dan tampil/sembunyi timestamp.
+5. **Generate PDF**: aplikasi menyusun halaman lalu membuka pratinjau cetak bawaan browser. Pilih **Save as PDF** (atau printer fisik), kertas **A4**, orientasi **Portrait**, skala **100%**.
+6. Kirim PDF ke PC lewat WhatsApp, kabel data, atau cara lain, lalu cetak.
+
+Tombol **Kembali ke aplikasi** ada di layar pratinjau; proyek tidak hilang. Tombol **Cetak / Simpan PDF** membuka ulang dialog cetak bila tertutup.
+
+## Timestamp foto
+
+Urutan deteksi:
+
+| Sumber | Arti |
+| --- | --- |
+| **EXIF** | `DateTimeOriginal`, lalu `DateTimeDigitized`: waktu asli dari metadata foto. |
+| **FILE** | Waktu file diterima/tersimpan di perangkat (`lastModified`). Hanya **perkiraan**, bukan jaminan waktu pengambilan foto. |
+| **MANUAL** | Diisi atau diedit pengguna. Tidak pernah diubah otomatis setelahnya. |
+| **KOSONG** | Tidak ada sumber waktu sama sekali; isi manual. |
+
+WhatsApp umumnya menghapus EXIF saat foto dikirim sebagai gambar biasa, sehingga kebanyakan foto akan memakai sumber **FILE**. Periksa dan koreksi bila perlu. Untuk mempertahankan waktu asli, minta pengirim memakai opsi **Dokumen** saat mengirim foto.
+
+Waktu ditampilkan pada zona **Asia/Jakarta** dengan format `28 November 2026 | 08:35:12`. Di dialog Edit, tombol **Kembalikan deteksi awal** mengembalikan nilai hasil deteksi otomatis.
+
+## Backup dan Restore
+
+Data hanya tersimpan di browser perangkat ini. Lakukan backup rutin; data bisa hilang bila data situs/aplikasi dibersihkan.
+
+- **ZIP (disarankan):** berisi `project.json`, `settings.json`, dan folder `photos/` dengan foto sebagai file terpisah.
+- **JSON:** satu file mandiri, foto dalam Base64 (ukuran lebih besar sekitar sepertiga).
+- **Restore:** pilih file ZIP atau JSON. Struktur divalidasi, foto yang rusak dilewati dan dilaporkan, dan **konfirmasi selalu diminta** sebelum proyek aktif diganti. Restore bersifat atomik: bila gagal, data lama tidak berubah.
+
+## Catatan teknis
+
+- Foto asli disimpan apa adanya di IndexedDB dan di backup (tanpa kompresi ulang). Hanya saat menyusun halaman cetak, foto yang resolusinya jauh melebihi kebutuhan diperkecil sementara ke ±300 dpi pada ukuran tampilnya di kertas (batas 1200–2400 px sisi terpanjang), supaya memori HP dan ukuran PDF tetap wajar. Contoh: 40 foto 12 MP dengan 4 foto per halaman menghasilkan PDF sekitar 8 MB. Foto yang resolusinya sudah mendekati kebutuhan dipakai tanpa perubahan.
+- Tata letak dihitung dalam milimeter dengan `@page { size: A4 portrait; margin: 0 }`; margin halaman diatur lewat pengaturan aplikasi (5–25 mm). Header, timestamp, dan nomor halaman ikut tercetak; elemen antarmuka aplikasi tidak.
+- Tata letak per jumlah foto: 1 dan 2 foto bersusun satu kolom; 3–6 foto memakai dua kolom (2×2 atau 2×3). Halaman terakhir memakai ukuran sel yang sama dan tidak memaksakan kotak kosong.
+- Format foto: JPG, PNG, WebP. HEIC/HEIF tidak didukung browser; ubah dulu ke JPG.
+- ZIP64 (arsip di atas 4 GB) tidak didukung.
+- Memperbarui aplikasi: unggah file baru ke repository. Service worker memuat versi terbaru pada pembukaan berikutnya. Untuk memaksa pembersihan cache lama, ubah `CACHE_VERSION` di `sw.js`.
+
+## Struktur file
+
+```
+index.html      Halaman dan kerangka antarmuka
+style.css       Gaya (Material Design 3), termasuk @media print dan @page
+script.js       Routing, upload, kelola foto, pengaturan, backup, cetak
+db.js           IndexedDB (proyek dan foto)
+photo.js        Deteksi format, pembaca EXIF, timestamp, thumbnail
+pdf.js          Penyusun halaman A4 untuk print
+backup.js       Backup/restore JSON dan ZIP (penulis dan pembaca ZIP sendiri)
+manifest.json   Web App Manifest
+sw.js           Service worker (offline)
+icons/          icon-192.png, icon-512.png
+```
+
+## Menjalankan secara lokal
+
+Service worker dan IndexedDB membutuhkan `http://localhost` atau HTTPS, jadi jangan membuka `index.html` langsung dari folder. Dari folder aplikasi:
+
+```
+python3 -m http.server 8000
+```
+
+Lalu buka `http://localhost:8000`.
