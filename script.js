@@ -28,17 +28,39 @@
     return e;
   }
 
+  /* Ikon garis (stroke) 24x24, satu keluarga gaya: tebal 1.9, ujung bulat. */
   var ICONS = {
-    arrow_back: 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
-    arrow_upward: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
-    arrow_downward: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
-    close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
-    drag: 'M20 9H4v2h16V9zM4 15h16v-2H4v2z',
-    add_photo: 'M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z',
-    photo_library: 'M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z',
-    tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
-    pdf: 'M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z',
-    backup: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z'
+    back: '<path d="M19 12H5"/><path d="m11 18-6-6 6-6"/>',
+    chevron: '<path d="m9 6 6 6-6 6"/>',
+    close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    home: '<path d="M4 11.2 12 4l8 7.2"/><path d="M6 10v9.2h12V10"/><path d="M10 19.2v-5h4v5"/>',
+    upload: '<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 15v3.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V15"/>',
+    download: '<path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 19.5h14"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/>',
+    images: '<rect x="7" y="3.5" width="13.5" height="13.5" rx="2.5"/><path d="M4.5 7.5v10A3 3 0 0 0 7.5 20.5h10"/><circle cx="12" cy="8.5" r="1.3"/><path d="m8 15 4-3.5 3 2.3 2.5-2 3 3"/>',
+    file: '<path d="M14 3.5H7.5A2 2 0 0 0 5.5 5.5v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5"/><path d="M9 13h6"/><path d="M9 16.5h4"/>',
+    sliders: '<path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/>',
+    archive: '<rect x="3.5" y="4" width="17" height="4.5" rx="1.2"/><path d="M5 8.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5"/><path d="M10 12.5h4"/>',
+    restore: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4.5V8.5h4"/><path d="M12 8v4.2l2.8 1.8"/>',
+    code: '<path d="m8.5 8-4 4 4 4"/><path d="m15.5 8 4 4-4 4"/><path d="m13.2 5.5-2.4 13"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    trash: '<path d="M4.5 6.5h15"/><path d="M9.5 6.5V4.5h5v2"/><path d="m6.5 6.5.8 12a1.8 1.8 0 0 0 1.8 1.7h5.8a1.8 1.8 0 0 0 1.8-1.7l.8-12"/><path d="M10 10.5v6"/><path d="M14 10.5v6"/>',
+    type: '<path d="M5 7V5.5h14V7"/><path d="M12 5.5v13"/><path d="M9.5 18.5h5"/>',
+    building: '<rect x="5" y="3.5" width="9" height="17" rx="1.5"/><path d="M14 9.5h3.5A1.5 1.5 0 0 1 19 11v9.5"/><path d="M8.5 8h2"/><path d="M8.5 11.5h2"/><path d="M8.5 15h2"/><path d="M3.5 20.5h17"/>',
+    layout: '<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 10h17"/><path d="M10 10v10"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 7.8h.01"/>',
+    shield: '<path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.4 7 9 4.1-1.6 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.2 10"/>',
+    printer: '<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M7 14h10v6H7z"/>',
+    up: '<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>',
+    down: '<path d="M12 5v14"/><path d="m6 13 6 6 6-6"/>',
+    drag: '<circle cx="9" cy="6.5" r="1.1"/><circle cx="15" cy="6.5" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/><circle cx="9" cy="17.5" r="1.1"/><circle cx="15" cy="17.5" r="1.1"/>',
+    edit: '<path d="M4.5 19.5 5 15.5 15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19z"/><path d="m14 6.5 3.5 3.5"/>',
+    'align-left': '<path d="M4 6.5h16"/><path d="M4 12h10"/><path d="M4 17.5h13"/>',
+    'align-center': '<path d="M4 6.5h16"/><path d="M7 12h10"/><path d="M5.5 17.5h13"/>',
+    'align-right': '<path d="M4 6.5h16"/><path d="M10 12h10"/><path d="M7 17.5h13"/>'
   };
 
   function iconSvg(name) {
@@ -46,9 +68,9 @@
     var svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('aria-hidden', 'true');
-    var p = document.createElementNS(ns, 'path');
-    p.setAttribute('d', ICONS[name] || '');
-    svg.appendChild(p);
+    svg.setAttribute('focusable', 'false');
+    svg.setAttribute('class', 'ico');
+    svg.innerHTML = ICONS[name] || '';
     return svg;
   }
 
@@ -118,12 +140,13 @@
     thumbUrls: new Map(),
     busy: false,
     autoPrint: false,
-    printImages: null
+    printImages: null,
+    logoUrl: null
   };
 
   function defaultProject() {
     var now = Date.now();
-    return { id: DB.ACTIVE_ID, projectName: 'Proyek Aktif', createdAt: now, updatedAt: now, pdfSettings: PDF.normalizeSettings({}) };
+    return { id: DB.ACTIVE_ID, projectName: 'Proyek Aktif', createdAt: now, updatedAt: now, pdfSettings: PDF.normalizeSettings({}), logo: null };
   }
 
   function thumbUrl(p) {
@@ -227,8 +250,15 @@
       var view = $('#view-' + ROUTES[r]);
       $('#appbar-title').textContent = view.getAttribute('data-title') || 'Dokumentasi Pengiriman';
       $('#btn-back').hidden = (r === '');
+      $('#appbar').hidden = (r === '');
       document.title = originalTitle;
     }
+
+    $$('#navbar .nav-item').forEach(function (a) {
+      var on = a.getAttribute('data-route') === r;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
 
     Promise.all(leaveJobs).then(function () { refreshAll(); });
 
@@ -248,12 +278,28 @@
       ? 'Akan menjadi ' + PDF.estimatePages(n, s.perPage) + ' halaman A4 (' + s.perPage + ' foto per halaman).'
       : 'Belum ada foto. Mulai dengan Upload Foto.';
     ['#btn-generate', '#btn-generate-2', '#btn-generate-3'].forEach(function (id) { $(id).disabled = n === 0; });
+    var badge = $('#nav-count');
+    badge.hidden = n === 0;
+    badge.textContent = n > 99 ? '99+' : String(n);
+    renderDashThumbs();
 
     if (shown === '') refreshStorage();
     if (shown === 'manage') renderManage();
     if (shown === 'settings') refreshSettingsView();
     if (shown === 'backup') refreshBackupView();
     if (shown === 'upload') $('#btn-to-manage').hidden = n === 0;
+  }
+
+  function renderDashThumbs() {
+    var box = $('#dash-thumbs');
+    var n = state.photos.length;
+    box.textContent = '';
+    box.hidden = n === 0;
+    var max = 5;
+    state.photos.slice(0, max).forEach(function (p) {
+      box.appendChild(h('img', { src: thumbUrl(p), alt: '', draggable: 'false' }));
+    });
+    if (n > max) box.appendChild(h('span', { class: 'more', text: '+' + (n - max) }));
   }
 
   function refreshStorage() {
@@ -381,11 +427,11 @@
         h('div', { class: 'pc-name', text: p.fileName, title: p.fileName })),
       h('div', { class: 'pc-actions' },
         h('span', { class: 'drag-handle', 'aria-hidden': 'true', title: 'Seret untuk mengubah urutan' }, iconSvg('drag')),
-        iconBtn('arrow_upward', 'Naikkan foto ' + (i + 1), function () { movePhoto(i, i - 1); }, i === 0),
-        iconBtn('arrow_downward', 'Turunkan foto ' + (i + 1), function () { movePhoto(i, i + 1); }, i === n - 1),
+        iconBtn('up', 'Naikkan foto ' + (i + 1), function () { movePhoto(i, i - 1); }, i === 0),
+        iconBtn('down', 'Turunkan foto ' + (i + 1), function () { movePhoto(i, i + 1); }, i === n - 1),
         h('span', { class: 'grow' }),
-        h('button', { class: 'btn text', type: 'button', onclick: function () { openEdit(p.id); } }, 'Edit'),
-        h('button', { class: 'btn text danger', type: 'button', onclick: function () { deleteWithConfirm(p.id); } }, 'Hapus')));
+        h('button', { class: 'btn text', type: 'button', onclick: function () { openEdit(p.id); } }, iconSvg('edit'), 'Edit'),
+        h('button', { class: 'btn text danger', type: 'button', onclick: function () { deleteWithConfirm(p.id); } }, iconSvg('trash'), 'Hapus')));
     return card;
   }
 
@@ -497,6 +543,26 @@
         refreshAll();
         toast('Semua foto dihapus.');
       }).catch(function (e) { showError('Gagal menghapus.', e); });
+    });
+  }
+
+  /* Seret-lepas foto ke kotak upload (desktop). */
+  function initDropzone() {
+    var dz = $('#dropzone');
+    var depth = 0;
+    function hasFiles(ev) {
+      var t = ev.dataTransfer && ev.dataTransfer.types;
+      return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0;
+    }
+    dz.addEventListener('dragenter', function (ev) { if (!hasFiles(ev)) return; ev.preventDefault(); depth++; dz.classList.add('over'); });
+    dz.addEventListener('dragover', function (ev) { if (!hasFiles(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; });
+    dz.addEventListener('dragleave', function () { depth = Math.max(0, depth - 1); if (!depth) dz.classList.remove('over'); });
+    dz.addEventListener('drop', function (ev) {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      depth = 0;
+      dz.classList.remove('over');
+      importFiles(ev.dataTransfer.files);
     });
   }
 
@@ -660,7 +726,7 @@
       if (!p) return;
       var btn = $('#edit-replace');
       btn.disabled = true;
-      btn.textContent = 'Memproses…';
+      $('.lbl', btn).textContent = 'Memproses…';
       var keepTs = $('#edit-ts').value;
       var tsDirty = keepTs !== edit.initialTs;
       Photo.processFile(f).then(function (data) {
@@ -689,7 +755,7 @@
         showError('Foto tidak bisa diganti.', e);
       }).then(function () {
         btn.disabled = false;
-        btn.textContent = 'Ganti foto';
+        $('.lbl', btn).textContent = 'Ganti foto';
       });
     });
   }
@@ -706,7 +772,87 @@
       perPage: $('#set-perpage').value,
       margin: $('#set-margin').value,
       border: $('#set-border').checked,
-      showTimestamp: $('#set-timestamp').checked
+      showTimestamp: $('#set-timestamp').checked,
+      showLogo: $('#set-showlogo').checked,
+      logoHeight: $('#set-logoh').value,
+      logoPosition: ($('input[name="logopos"]:checked') || { value: 'left' }).value
+    });
+  }
+
+  /* Pengaturan untuk layout/cetak: pengaturan tersimpan + logo (rasio dan blob). */
+  function layoutSettings() {
+    var s = Object.assign({}, state.project.pdfSettings);
+    var lg = state.project.logo;
+    s.logo = lg && lg.blob && lg.width > 0 && lg.height > 0 ? { ratio: lg.width / lg.height, blob: lg.blob } : null;
+    return s;
+  }
+
+  function syncLogoControls(s) {
+    $('#set-showlogo').checked = s.showLogo;
+    $('#set-logoh').value = String(s.logoHeight);
+    $('#set-logoh-out').textContent = s.logoHeight + ' mm';
+    $$('input[name="logopos"]').forEach(function (r) { r.checked = r.value === s.logoPosition; });
+  }
+
+  function refreshLogoUI() {
+    var lg = state.project.logo;
+    var has = !!(lg && lg.blob);
+    if (state.logoUrl) { URL.revokeObjectURL(state.logoUrl); state.logoUrl = null; }
+    var img = $('#logo-img');
+    if (has) {
+      state.logoUrl = URL.createObjectURL(lg.blob);
+      img.src = state.logoUrl;
+    } else {
+      img.removeAttribute('src');
+    }
+    img.hidden = !has;
+    $('#logo-placeholder').hidden = has;
+    $('#btn-logo-remove').hidden = !has;
+    $('#btn-logo-pick .lbl').textContent = has ? 'Ganti logo' : 'Pilih logo';
+    $('#logo-opts').disabled = !has;
+    $('#logo-info').textContent = has
+      ? (lg.fileName || 'logo') + ' · ' + lg.width + '×' + lg.height + ' px · ' + formatBytes(lg.blob.size)
+      : 'Belum ada logo. Header hanya memuat teks.';
+  }
+
+  function pickLogo(file) {
+    if (!file) return Promise.resolve();
+    var btn = $('#btn-logo-pick');
+    btn.disabled = true;
+    $('.lbl', btn).textContent = 'Memproses…';
+    return Photo.processLogo(file).then(function (lg) {
+      state.project.logo = lg;
+      $('#set-showlogo').checked = true;
+      state.project.pdfSettings = readSettingsForm();
+      settingsDirty = true;
+      return flushSettings().then(function () {
+        refreshLogoUI();
+        refreshSettingsView();
+        toast('Logo ditambahkan.', 'ok');
+      });
+    }).catch(function (e) {
+      showError('Logo tidak bisa dipakai.', e);
+    }).then(function () {
+      btn.disabled = false;
+      refreshLogoUI();
+    });
+  }
+
+  function removeLogo() {
+    if (!state.project.logo) return;
+    confirmDialog({
+      title: 'Hapus logo?',
+      paragraphs: ['Logo akan dihapus dari proyek. Header PDF hanya akan berisi teks.'],
+      yes: 'Hapus', danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      state.project.logo = null;
+      settingsDirty = true;
+      return flushSettings().then(function () {
+        refreshLogoUI();
+        refreshSettingsView();
+        toast('Logo dihapus.');
+      });
     });
   }
 
@@ -718,6 +864,8 @@
     $('#set-margin-out').textContent = s.margin + ' mm';
     $('#set-border').checked = s.border;
     $('#set-timestamp').checked = s.showTimestamp;
+    syncLogoControls(s);
+    refreshLogoUI();
   }
 
   function syncPerPageControls(n) {
@@ -750,8 +898,15 @@
     }
     var s = L.settings;
     var hx = L.m, hw = W - 2 * L.m, hy = L.m;
-    if (s.title) { bar('mini-bar title', W / 2 - hw * 0.3, hy + 0.8, hw * 0.6, 3.2); hy += 7; }
-    if (s.tagline) { bar('mini-bar', W / 2 - hw * 0.22, hy + 0.5, hw * 0.44, 2.2); }
+    var lb = L.logoBox;
+    if (lb) {
+      var lx = L.logoPos === 'left' ? L.m : (L.logoPos === 'right' ? W - L.m - lb.w : (W - lb.w) / 2);
+      bar('mini-logo', lx, hy, lb.w, lb.h);
+      if (L.logoPos === 'center') hy += lb.h + 1.5;
+    }
+    var tw = lb && L.logoPos !== 'center' ? hw - 2 * lb.w - 4 : hw;
+    if (s.title) { bar('mini-bar title', W / 2 - tw * 0.3, hy + 0.8, tw * 0.6, 3.2); hy += 7; }
+    if (s.tagline) { bar('mini-bar', W / 2 - tw * 0.22, hy + 0.5, tw * 0.44, 2.2); }
     var fit = PDF.fitInBox(L.refRatio, L.boxW, L.boxH);
     var portrait = L.refRatio < 1;
     for (var i = 0; i < L.perPage; i++) {
@@ -769,7 +924,7 @@
   function refreshLayoutInfo() {
     var s = state.project.pdfSettings;
     var n = state.photos.length;
-    var L = PDF.chooseLayout(s, state.photos);
+    var L = PDF.chooseLayout(layoutSettings(), state.photos);
     renderMini(L, s.showTimestamp);
     var fit = PDF.fitInBox(L.refRatio, L.boxW, L.boxH);
     $('#layout-desc').textContent = 'Susunan otomatis: ' + L.cols + ' kolom × ' + L.rows + ' baris. Ukuran foto ±' +
@@ -795,6 +950,7 @@
     var s = readSettingsForm();
     state.project.pdfSettings = s;
     $('#set-margin-out').textContent = s.margin + ' mm';
+    $('#set-logoh-out').textContent = s.logoHeight + ' mm';
     syncPerPageControls(s.perPage);
     settingsDirty = true;
     clearTimeout(saveTimer);
@@ -874,7 +1030,7 @@
 
   function showPrint() {
     var token = ++printToken;
-    var settings = Object.assign({}, state.project.pdfSettings);
+    var settings = layoutSettings();
     var generatedAt = Date.now();
     var photos = state.photos.slice();
     var auto = state.autoPrint;
@@ -966,6 +1122,8 @@
       if (s.skipped.length) {
         paras.push(s.skipped.length + ' foto dilewati: ' + s.skipped.slice(0, 3).map(function (x) { return x.name + ' (' + x.reason + ')'; }).join('; ') + (s.skipped.length > 3 ? '; …' : ''));
       }
+      if (s.logo) paras.push('Logo perusahaan juga akan dipulihkan.');
+      if (s.logoSkipped) paras.push('Logo dilewati: ' + s.logoSkipped);
       if (state.photos.length) paras.push('Proyek aktif saat ini (' + state.photos.length + ' foto) akan DIGANTI sepenuhnya.');
       return confirmDialog({ title: 'Pulihkan dari backup?', paragraphs: paras, yes: 'Pulihkan', danger: state.photos.length > 0 });
     }).then(function (ok) {
@@ -976,7 +1134,8 @@
         projectName: staged.project.projectName,
         createdAt: staged.project.createdAt,
         updatedAt: now,
-        pdfSettings: staged.project.pdfSettings
+        pdfSettings: staged.project.pdfSettings,
+        logo: staged.logo || null
       };
       var records = staged.photos.map(function (p, i) {
         return Object.assign({}, p, { id: DB.uid(), projectId: DB.ACTIVE_ID, currentOrder: i, createdAt: p.createdAt || now });
@@ -1020,6 +1179,7 @@
       if (state.busy) ev.preventDefault();
     });
     $('#btn-add-more').addEventListener('click', function () { location.hash = '#/upload'; });
+    initDropzone();
 
     // Kelola
     $('#btn-sort-time').addEventListener('click', sortByTime);
@@ -1033,6 +1193,13 @@
     $('#perpage-chips').addEventListener('click', function (ev) {
       var b = ev.target.closest && ev.target.closest('button[data-n]');
       if (b) setPerPage(Number(b.getAttribute('data-n')));
+    });
+    $('#btn-logo-pick').addEventListener('click', function () { $('#logo-input').click(); });
+    $('#btn-logo-remove').addEventListener('click', removeLogo);
+    $('#logo-input').addEventListener('change', function (ev) {
+      var f = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      pickLogo(f);
     });
     $('#settings-form').addEventListener('input', onSettingsInput);
     $('#settings-form').addEventListener('change', onSettingsInput);
@@ -1105,6 +1272,7 @@
       return DB.saveProject(np).then(function () { return np; });
     }).then(function (p) {
       p.pdfSettings = PDF.normalizeSettings(p.pdfSettings);
+      if (!p.logo || !p.logo.blob) p.logo = null;
       state.project = p;
       return reloadFromDb();
     }).then(function () {

@@ -37,8 +37,13 @@
     perPage: 4,
     margin: 10,
     border: true,
-    showTimestamp: true
+    showTimestamp: true,
+    showLogo: true,
+    logoHeight: 14,        // mm
+    logoPosition: 'left'   // left | center | right
   };
+  var LOGO_POSITIONS = ['left', 'center', 'right'];
+  var LOGO_MIN_H = 8, LOGO_MAX_H = 30;
 
   function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
 
@@ -52,6 +57,10 @@
     d.showTimestamp = !!d.showTimestamp;
     d.title = d.title == null ? '' : String(d.title);
     d.tagline = d.tagline == null ? '' : String(d.tagline);
+    var lh = Number(d.logoHeight);
+    d.showLogo = d.showLogo !== false;
+    d.logoHeight = clamp(isFinite(lh) ? Math.round(lh) : DEFAULTS.logoHeight, LOGO_MIN_H, LOGO_MAX_H);
+    d.logoPosition = LOGO_POSITIONS.indexOf(d.logoPosition) >= 0 ? d.logoPosition : DEFAULTS.logoPosition;
     return d;
   }
 
@@ -59,8 +68,30 @@
     return count > 0 ? Math.ceil(count / perPage) : 0;
   }
 
+  function textBlockHeight(s) {
+    return (s.title ? 7 : 0) + (s.tagline ? 4.5 : 0) + 4;
+  }
+
+  /* Ukuran logo di header (mm), atau null bila tidak ada/disembunyikan.
+   * `s.logo` = { ratio, blob } disuntikkan pemanggil; bukan bagian dari pengaturan tersimpan. */
+  function logoBox(s) {
+    if (!s.showLogo || !s.logo || !(s.logo.ratio > 0)) return null;
+    var innerW = PAPER_W - 2 * s.margin;
+    var h = s.logoHeight, w = h * s.logo.ratio;
+    var maxW = s.logoPosition === 'center' ? innerW * 0.6 : innerW * 0.28;
+    if (w > maxW) { w = maxW; h = w / s.logo.ratio; }
+    return { w: w, h: h };
+  }
+
+  /* Tinggi isi header (tanpa jarak bawah 3 mm). */
+  function headerContentHeight(s) {
+    var t = textBlockHeight(s), lb = logoBox(s);
+    if (!lb) return t;
+    return s.logoPosition === 'center' ? t + lb.h + 1.5 : Math.max(t, lb.h);
+  }
+
   function headerHeight(s) {
-    return (s.title ? 7 : 0) + (s.tagline ? 4.5 : 0) + 4 + 3;
+    return headerContentHeight(s) + 3;
   }
 
   /* Jarak antarfoto: makin padat makin rapat, tetapi tetap konsisten. */
@@ -113,6 +144,7 @@
       minSide = Math.min(minSide, f.w, f.h);
     });
     return {
+      logoBox: logoBox(s), logoPos: s.logoPosition, textH: textBlockHeight(s), contentH: hdrH - 3,
       perPage: per, cols: cols, rows: rows, gap: gap, m: m, hdrH: hdrH, gridH: gridH,
       gridTop: m + hdrH + GRID_TOP_GAP, innerW: innerW,
       cellW: cellW, cellH: cellH, cap: cap, bw: bw, boxW: boxW, boxH: boxH,
@@ -181,8 +213,15 @@
       });
     });
     return chain.then(function () {
+      var logoUrl = null;
+      var ls = normalizeSettings(settingsIn);
+      if (L.logoBox && ls.logo && ls.logo.blob) {
+        logoUrl = URL.createObjectURL(ls.logo.blob);
+        urls.push(logoUrl);
+      }
       return {
         map: map,
+        logoUrl: logoUrl,
         failed: failed,
         revoke: function () {
           urls.forEach(function (u) { URL.revokeObjectURL(u); });
@@ -246,9 +285,47 @@
 
       var header = el('header', 'pg-header');
       header.style.height = mm(L.hdrH);
-      if (s.title) header.appendChild(el('div', 'pg-title', s.title));
-      if (s.tagline) header.appendChild(el('div', 'pg-tagline', s.tagline));
-      header.appendChild(el('div', 'pg-meta', 'Dibuat: ' + generated));
+      var textWrap = el('div', 'pg-head-text');
+      if (s.title) textWrap.appendChild(el('div', 'pg-title', s.title));
+      if (s.tagline) textWrap.appendChild(el('div', 'pg-tagline', s.tagline));
+      textWrap.appendChild(el('div', 'pg-meta', 'Dibuat: ' + generated));
+
+      var lb = L.logoBox;
+      if (!lb) {
+        header.appendChild(textWrap);
+      } else {
+        // Logo dimuat bila ada; bila gagal, ruangnya tetap dicadangkan agar layout konsisten.
+        var logoEl;
+        if (images.logoUrl) {
+          logoEl = document.createElement('img');
+          logoEl.className = 'pg-logo';
+          logoEl.alt = 'Logo';
+          logoEl.src = images.logoUrl;
+        } else {
+          logoEl = el('div', 'pg-logo-missing');
+        }
+        logoEl.style.width = mm(lb.w);
+        logoEl.style.height = mm(lb.h);
+        logoEl.dataset.w = String(lb.w);
+        logoEl.dataset.h = String(lb.h);
+        if (L.logoPos === 'center') {
+          var wrap = el('div', 'pg-logo-wrap');
+          wrap.style.height = mm(lb.h);
+          wrap.style.marginBottom = mm(1.5);
+          wrap.appendChild(logoEl);
+          header.appendChild(wrap);
+          header.appendChild(textWrap);
+        } else {
+          // Spacer selebar logo di sisi lawan menjaga judul tetap di tengah halaman.
+          var row = el('div', 'pg-head-row');
+          row.style.height = mm(L.contentH);
+          var spacer = el('div', 'pg-head-spacer');
+          spacer.style.width = mm(lb.w);
+          if (L.logoPos === 'left') { row.appendChild(logoEl); row.appendChild(textWrap); row.appendChild(spacer); }
+          else { row.appendChild(spacer); row.appendChild(textWrap); row.appendChild(logoEl); }
+          header.appendChild(row);
+        }
+      }
       page.appendChild(header);
 
       var gridEl = el('div', 'pg-grid');
@@ -309,7 +386,17 @@
   function settle(root) {
     var imgs = Array.prototype.slice.call(root.querySelectorAll('img.pg-img'));
     var failed = 0;
-    return Promise.all(imgs.map(function (img) {
+    var logos = Array.prototype.slice.call(root.querySelectorAll('img.pg-logo'));
+    var logoJobs = logos.map(function (img) {
+      var done = img.decode ? img.decode() : Promise.resolve();
+      return done.catch(function () {
+        var ph = el('div', 'pg-logo-missing');
+        ph.style.width = mm(parseFloat(img.dataset.w));
+        ph.style.height = mm(parseFloat(img.dataset.h));
+        img.replaceWith(ph);
+      });
+    });
+    return Promise.all(logoJobs).then(function () { return Promise.all(imgs.map(function (img) {
       var done = img.decode ? img.decode() : new Promise(function (res, rej) {
         if (img.complete && img.naturalWidth) res(); else { img.onload = res; img.onerror = rej; }
       });
@@ -318,11 +405,13 @@
         var ph = placeholder(parseFloat(img.dataset.w), parseFloat(img.dataset.h), img.classList.contains('bordered') ? 'bordered' : '');
         img.replaceWith(ph);
       });
-    })).then(function () { return failed; });
+    })); }).then(function () { return failed; });
   }
 
   global.PDF = {
     DEFAULTS: DEFAULTS,
+    LOGO_MIN_H: LOGO_MIN_H,
+    LOGO_MAX_H: LOGO_MAX_H,
     MIN_PER_PAGE: MIN_PER_PAGE,
     MAX_PER_PAGE: MAX_PER_PAGE,
     MAX_PRINT_EDGE: MAX_PRINT_EDGE,

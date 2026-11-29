@@ -29,11 +29,20 @@ Setelah dibuka sekali dengan internet, aplikasi bisa dipakai tanpa koneksi.
 1. Simpan foto dari WhatsApp ke galeri HP.
 2. Buka aplikasi → **Upload Foto** → pilih 20–40 foto sekaligus.
 3. **Kelola Foto**: periksa timestamp, edit, ganti, hapus, dan atur urutan (tombol naik/turun, atau seret di desktop; kolom **Posisi urutan** di dialog Edit untuk memindahkan jauh).
-4. **Pengaturan PDF**: isi judul dan tagline, pilih jumlah foto per halaman (**1–24**, lewat tombol −/+, slider, atau pilihan cepat), margin, border, dan tampil/sembunyi timestamp. Pratinjau mini menunjukkan susunan halaman yang akan dicetak.
+4. **Pengaturan PDF**: isi judul dan tagline, unggah **logo perusahaan** (lihat bagian di bawah), pilih jumlah foto per halaman (**1–24**, lewat tombol −/+, slider, atau pilihan cepat), margin, border, dan tampil/sembunyi timestamp. Pratinjau mini menunjukkan susunan halaman yang akan dicetak.
 5. **Generate PDF**: aplikasi menyusun halaman lalu membuka pratinjau cetak bawaan browser. Pilih **Save as PDF** (atau printer fisik), kertas **A4**, orientasi **Portrait**, skala **100%**.
 6. Kirim PDF ke PC lewat WhatsApp, kabel data, atau cara lain, lalu cetak.
 
 Tombol **Kembali ke aplikasi** ada di layar pratinjau; proyek tidak hilang. Tombol **Cetak / Simpan PDF** membuka ulang dialog cetak bila tertutup.
+
+## Logo perusahaan di header
+
+Di **Pengaturan PDF → Logo perusahaan**, pilih gambar PNG, JPG, atau WebP (PNG transparan paling rapi). Setelah diunggah, atur:
+
+- **Tampilkan logo di header** (sakelar), **posisi** kiri / tengah / kanan, dan **tinggi** 8–30 mm.
+- Posisi kiri/kanan: judul tetap berada di tengah halaman; posisi tengah: logo di atas judul.
+- Lebar logo dibatasi otomatis agar tidak mendesak judul; rasio asli tidak diubah. Ruang header ikut dihitung sehingga foto tidak bergeser ke area header.
+- Logo disimpan di proyek (IndexedDB), ikut **Backup** (ZIP: `logo/logo.*`; JSON: Base64) dan dipulihkan saat **Restore**. Logo di atas 1200 px diperkecil saat diunggah.
 
 ## Timestamp foto
 
@@ -54,9 +63,13 @@ Waktu ditampilkan pada zona **Asia/Jakarta** dengan format `28 November 2026 | 0
 
 Data hanya tersimpan di browser perangkat ini. Lakukan backup rutin; data bisa hilang bila data situs/aplikasi dibersihkan.
 
-- **ZIP (disarankan):** berisi `project.json`, `settings.json`, dan folder `photos/` dengan foto sebagai file terpisah.
+- **ZIP (disarankan):** berisi `project.json`, `settings.json`, folder `photos/` dengan foto sebagai file terpisah, dan `logo/` bila ada logo.
 - **JSON:** satu file mandiri, foto dalam Base64 (ukuran lebih besar sekitar sepertiga).
 - **Restore:** pilih file ZIP atau JSON. Struktur divalidasi, foto yang rusak dilewati dan dilaporkan, dan **konfirmasi selalu diminta** sebelum proyek aktif diganti. Restore bersifat atomik: bila gagal, data lama tidak berubah.
+
+## Tampilan
+
+Antarmuka mobile-first: navigasi bawah (Beranda, Upload, Foto, PDF, Backup; menjadi rel samping di layar lebar), ikon garis konsisten, tombol minimal 44 px, bilah aksi menempel di bawah, dialog berbentuk bottom sheet di HP, serta mode gelap otomatis mengikuti pengaturan perangkat.
 
 ## Catatan teknis
 
@@ -74,7 +87,7 @@ Data hanya tersimpan di browser perangkat ini. Lakukan backup rutin; data bisa h
 
 ```
 index.html      Halaman dan kerangka antarmuka
-style.css       Gaya (Material Design 3), termasuk @media print dan @page
+style.css       Gaya (mobile-first, bahasa visual Material 3, mode gelap), termasuk @media print dan @page
 script.js       Routing, upload, kelola foto, pengaturan, backup, cetak
 db.js           IndexedDB (proyek dan foto)
 photo.js        Deteksi format, pembaca EXIF, timestamp, thumbnail

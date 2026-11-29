@@ -410,6 +410,64 @@
     });
   }
 
+  /* ---------- Logo perusahaan ----------
+   * Hanya JPG/PNG/WebP. Logo yang sangat besar diperkecil (sisi terpanjang 1200 px,
+   * cukup untuk ±300 dpi pada lebar 100 mm). Format asli dipertahankan sehingga
+   * transparansi PNG/WebP tidak hilang. */
+  var LOGO_MAX_EDGE = 1200;
+  var LOGO_MAX_BYTES = 15 * 1024 * 1024;
+
+  function processLogoBuffer(buf, fileName) {
+    var u8 = new Uint8Array(buf);
+    if (!u8.length) return Promise.reject(fail('empty', 'File logo kosong.'));
+    if (u8.length > LOGO_MAX_BYTES) return Promise.reject(fail('big', 'File logo terlalu besar (maksimum 15 MB).'));
+    var mime = sniffType(u8);
+    if (!mime) return Promise.reject(fail('format', 'Format logo tidak didukung. Gunakan PNG, JPG, atau WebP.'));
+    if (!isComplete(u8, mime)) return Promise.reject(fail('corrupt', 'File logo rusak atau terpotong.'));
+    var blob = new Blob([buf], { type: mime });
+    return loadImage(blob).then(function (r) {
+      var img = r.img, w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) { URL.revokeObjectURL(r.url); throw fail('corrupt', 'Logo tidak bisa dibuka.'); }
+      var base = { width: w, height: h, mime: mime, fileName: fileName || ('logo.' + extFor(mime)) };
+      if (Math.max(w, h) <= LOGO_MAX_EDGE) {
+        URL.revokeObjectURL(r.url);
+        base.blob = blob;
+        return base;
+      }
+      var scale = LOGO_MAX_EDGE / Math.max(w, h);
+      var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+      var canvas = document.createElement('canvas');
+      canvas.width = cw; canvas.height = ch;
+      var ctx = canvas.getContext('2d');
+      if (mime === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch); }
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, cw, ch);
+      return canvasToBlob(canvas, mime, 0.92).then(function (out) {
+        URL.revokeObjectURL(r.url);
+        canvas.width = canvas.height = 0;
+        base.blob = out; base.width = cw; base.height = ch;
+        return base;
+      }, function () {
+        URL.revokeObjectURL(r.url);
+        throw fail('corrupt', 'Logo gagal diproses.');
+      });
+    }, function () {
+      throw fail('corrupt', 'File logo rusak atau bukan gambar yang valid.');
+    });
+  }
+
+  function processLogo(file) {
+    return file.arrayBuffer().then(function (buf) {
+      return processLogoBuffer(buf, file.name);
+    }, function () {
+      throw fail('read', 'Logo gagal dibaca. Coba pilih ulang file tersebut.');
+    });
+  }
+
+  function processLogoBlob(blob, fileName) {
+    return blob.arrayBuffer().then(function (buf) { return processLogoBuffer(buf, fileName); });
+  }
+
   global.Photo = {
     MONTHS: MONTHS,
     formatTimestamp: formatTimestamp,
@@ -421,6 +479,8 @@
     inspect: inspect,
     downscale: downscale,
     processFile: processFile,
+    processLogo: processLogo,
+    processLogoBlob: processLogoBlob,
     isComplete: isComplete,
     detectTimestamp: detectTimestamp,
     parseExifDate: parseExifDate,

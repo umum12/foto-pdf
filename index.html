@@ -14,8 +14,8 @@
 <body>
 
 <div id="app">
-  <header class="appbar">
-    <button id="btn-back" class="icon-btn" type="button" aria-label="Kembali" data-icon="arrow_back" hidden></button>
+  <header class="appbar" id="appbar" hidden>
+    <button id="btn-back" class="icon-btn" type="button" aria-label="Kembali" data-icon="back" hidden></button>
     <h1 id="appbar-title">Dokumentasi Pengiriman</h1>
   </header>
 
@@ -23,45 +23,59 @@
 
     <!-- Dashboard -->
     <section id="view-dashboard" class="view" data-title="Dokumentasi Pengiriman">
-      <div class="card hero">
-        <div class="hero-count"><span id="dash-count">0</span><span class="hero-label">foto di proyek aktif</span></div>
-        <p id="dash-summary" class="muted">Belum ada foto. Mulai dengan Upload Foto.</p>
-        <p id="dash-storage" class="muted small"></p>
+      <div class="brand">
+        <span class="brand-mark" data-icon="image" aria-hidden="true"></span>
+        <div>
+          <h2 class="brand-name">Dokumentasi Pengiriman</h2>
+          <p class="brand-sub">Foto bukti kirim jadi PDF A4 siap cetak</p>
+        </div>
       </div>
 
+      <div class="hero">
+        <div class="hero-top">
+          <span id="dash-count" class="hero-count">0</span>
+          <span class="hero-label">foto di proyek aktif</span>
+        </div>
+        <div id="dash-thumbs" class="hero-thumbs" hidden></div>
+        <p id="dash-summary" class="hero-sub">Belum ada foto. Mulai dengan Upload Foto.</p>
+        <div class="hero-actions">
+          <a class="btn hero-btn" href="#/upload" data-icon="upload">Upload Foto</a>
+          <button id="btn-generate" class="btn hero-btn solid" type="button" data-icon="file">Generate PDF</button>
+        </div>
+      </div>
+      <p id="dash-storage" class="muted small storage-line"></p>
+
       <nav class="menu" aria-label="Menu utama">
-        <a class="menu-item primary" href="#/upload">
-          <span class="menu-icon" data-icon="add_photo"></span>
-          <span class="menu-text"><strong>Upload Foto</strong><small>Pilih banyak foto sekaligus dari galeri</small></span>
-        </a>
         <a class="menu-item" href="#/manage">
-          <span class="menu-icon" data-icon="photo_library"></span>
+          <span class="menu-icon" data-icon="images"></span>
           <span class="menu-text"><strong>Kelola Foto</strong><small>Edit waktu, ganti, hapus, atur urutan</small></span>
+          <span class="menu-chev" data-icon="chevron"></span>
         </a>
         <a class="menu-item" href="#/settings">
-          <span class="menu-icon" data-icon="tune"></span>
-          <span class="menu-text"><strong>Pengaturan PDF</strong><small>Judul, foto per halaman, margin, border</small></span>
+          <span class="menu-icon" data-icon="sliders"></span>
+          <span class="menu-text"><strong>Pengaturan PDF</strong><small>Judul, logo, foto per halaman, margin</small></span>
+          <span class="menu-chev" data-icon="chevron"></span>
         </a>
-        <button class="menu-item" id="btn-generate" type="button">
-          <span class="menu-icon" data-icon="pdf"></span>
-          <span class="menu-text"><strong>Generate PDF</strong><small>Buka pratinjau cetak A4, lalu Save as PDF</small></span>
-        </button>
         <a class="menu-item" href="#/backup">
-          <span class="menu-icon" data-icon="backup"></span>
+          <span class="menu-icon" data-icon="archive"></span>
           <span class="menu-text"><strong>Backup dan Restore</strong><small>Simpan atau pulihkan data proyek</small></span>
+          <span class="menu-chev" data-icon="chevron"></span>
         </a>
       </nav>
 
-      <button id="btn-install" class="btn tonal install" type="button" hidden>Pasang aplikasi ke layar utama</button>
-      <p class="muted small center">Semua foto diproses dan disimpan di perangkat ini. Tidak ada yang dikirim ke server.</p>
+      <button id="btn-install" class="btn tonal install" type="button" data-icon="download" hidden>Pasang aplikasi ke layar utama</button>
+      <p class="privacy"><span data-icon="shield" aria-hidden="true"></span><span>Semua foto diproses dan disimpan di perangkat ini. Tidak ada yang dikirim ke server.</span></p>
     </section>
 
     <!-- Upload Foto -->
     <section id="view-upload" class="view" data-title="Upload Foto" hidden>
-      <div class="card">
-        <p>Pilih foto dari galeri. Format JPG, PNG, dan WebP. Kualitas foto dipertahankan seperti aslinya.</p>
+      <div id="dropzone" class="card dropzone">
+        <span class="dz-icon" data-icon="upload" aria-hidden="true"></span>
+        <h2>Pilih foto dari galeri</h2>
+        <p class="muted">JPG, PNG, atau WebP. Bisa memilih banyak foto sekaligus. Kualitas asli foto dipertahankan.</p>
         <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple hidden>
-        <button id="btn-pick" class="btn filled big" type="button">Pilih Foto dari Galeri</button>
+        <button id="btn-pick" class="btn filled big" type="button" data-icon="image">Pilih Foto dari Galeri</button>
+        <p class="muted small dz-hint">Di komputer, foto juga bisa diseret ke kotak ini.</p>
       </div>
 
       <div id="upload-progress" class="card" hidden>
@@ -76,7 +90,7 @@
       </div>
 
       <div class="bottom-bar">
-        <a class="btn filled" href="#/manage" id="btn-to-manage">Lanjut: Kelola Foto</a>
+        <a class="btn filled" href="#/manage" id="btn-to-manage" data-icon="images">Lanjut: Kelola Foto</a>
       </div>
     </section>
 
@@ -88,93 +102,138 @@
           <div id="manage-sources" class="muted small"></div>
         </div>
         <div class="toolbar-actions">
-          <button id="btn-sort-time" class="btn text" type="button">Urutkan waktu</button>
-          <button id="btn-add-more" class="btn text" type="button">Tambah foto</button>
-          <button id="btn-clear-all" class="btn text danger" type="button">Hapus semua</button>
+          <button id="btn-sort-time" class="btn tonal sm" type="button" data-icon="clock">Urutkan waktu</button>
+          <button id="btn-add-more" class="btn tonal sm" type="button" data-icon="plus">Tambah foto</button>
+          <button id="btn-clear-all" class="btn text sm danger" type="button" data-icon="trash">Hapus semua</button>
         </div>
       </div>
       <div id="manage-empty" class="card empty" hidden>
+        <span class="dz-icon" data-icon="image" aria-hidden="true"></span>
         <p>Belum ada foto di proyek ini.</p>
-        <a class="btn filled" href="#/upload">Upload Foto</a>
+        <a class="btn filled" href="#/upload" data-icon="upload">Upload Foto</a>
       </div>
       <div id="photo-list" class="photo-list"></div>
       <div class="bottom-bar">
-        <a class="btn tonal" href="#/settings">Pengaturan PDF</a>
-        <button id="btn-generate-2" class="btn filled" type="button">Generate PDF</button>
+        <a class="btn tonal" href="#/settings" data-icon="sliders">Pengaturan PDF</a>
+        <button id="btn-generate-2" class="btn filled" type="button" data-icon="file">Generate PDF</button>
       </div>
     </section>
 
     <!-- Pengaturan PDF -->
     <section id="view-settings" class="view" data-title="Pengaturan PDF" hidden>
-      <form id="settings-form" class="card form" autocomplete="off" onsubmit="return false">
-        <label class="field"><span>Judul header</span>
-          <input id="set-title" type="text" maxlength="80" placeholder="Judul dokumen"></label>
-        <label class="field"><span>Tagline</span>
-          <input id="set-tagline" type="text" maxlength="120" placeholder="Keterangan singkat (boleh kosong)"></label>
+      <form id="settings-form" class="stack" autocomplete="off" onsubmit="return false">
 
-        <div class="field perpage">
-          <span id="perpage-label">Jumlah foto per halaman: <output id="set-perpage-out" for="set-perpage">4</output></span>
-          <div class="stepper">
-            <button type="button" id="perpage-dec" class="btn tonal step" aria-label="Kurangi jumlah foto per halaman">&minus;</button>
-            <input id="set-perpage" type="range" min="1" max="24" step="1" aria-labelledby="perpage-label">
-            <button type="button" id="perpage-inc" class="btn tonal step" aria-label="Tambah jumlah foto per halaman">+</button>
-          </div>
-          <div class="chips" id="perpage-chips" role="group" aria-label="Pilihan cepat jumlah foto per halaman">
-            <button type="button" class="chip" data-n="1">1</button>
-            <button type="button" class="chip" data-n="2">2</button>
-            <button type="button" class="chip" data-n="4">4</button>
-            <button type="button" class="chip" data-n="6">6</button>
-            <button type="button" class="chip" data-n="9">9</button>
-            <button type="button" class="chip" data-n="12">12</button>
-            <button type="button" class="chip" data-n="16">16</button>
-            <button type="button" class="chip" data-n="20">20</button>
-            <button type="button" class="chip" data-n="24">24</button>
-          </div>
-          <div class="layout-preview">
-            <div id="layout-mini" class="mini-page" role="img" aria-label="Pratinjau susunan foto pada halaman A4"></div>
-            <div class="layout-text">
-              <p id="layout-desc" class="small"></p>
-              <p id="layout-note" class="small muted"></p>
-            </div>
+        <div class="card">
+          <h2 class="card-title"><span data-icon="type" aria-hidden="true"></span>Header dokumen</h2>
+          <div class="form">
+            <label class="field"><span>Judul header</span>
+              <input id="set-title" type="text" maxlength="80" placeholder="Judul dokumen"></label>
+            <label class="field"><span>Tagline</span>
+              <input id="set-tagline" type="text" maxlength="120" placeholder="Keterangan singkat (boleh kosong)"></label>
           </div>
         </div>
 
-        <label class="field"><span>Margin halaman: <output id="set-margin-out">10 mm</output></span>
-          <input id="set-margin" type="range" min="5" max="25" step="1"></label>
+        <div class="card">
+          <h2 class="card-title"><span data-icon="building" aria-hidden="true"></span>Logo perusahaan</h2>
+          <div class="logo-row">
+            <div id="logo-preview" class="logo-preview">
+              <span id="logo-placeholder" class="logo-ph" data-icon="image" aria-hidden="true"></span>
+              <img id="logo-img" alt="Logo perusahaan" hidden>
+            </div>
+            <div class="logo-actions">
+              <input id="logo-input" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
+              <button id="btn-logo-pick" class="btn tonal" type="button"><span data-icon="upload" aria-hidden="true"></span><span class="lbl">Pilih logo</span></button>
+              <button id="btn-logo-remove" class="btn text danger" type="button" data-icon="trash" hidden>Hapus logo</button>
+            </div>
+          </div>
+          <p id="logo-info" class="muted small">Belum ada logo. Header hanya memuat teks.</p>
+          <p class="muted small">PNG, JPG, atau WebP. Logo berlatar transparan (PNG) paling rapi.</p>
+          <fieldset id="logo-opts" class="opts" disabled>
+            <label class="switch"><input id="set-showlogo" type="checkbox"><span>Tampilkan logo di header</span></label>
+            <div class="field">
+              <span id="logopos-label">Posisi logo</span>
+              <div class="segmented three" role="radiogroup" aria-labelledby="logopos-label">
+                <label class="seg"><input type="radio" name="logopos" value="left"><span data-icon="align-left">Kiri</span></label>
+                <label class="seg"><input type="radio" name="logopos" value="center"><span data-icon="align-center">Tengah</span></label>
+                <label class="seg"><input type="radio" name="logopos" value="right"><span data-icon="align-right">Kanan</span></label>
+              </div>
+            </div>
+            <label class="field"><span>Tinggi logo: <output id="set-logoh-out">14 mm</output></span>
+              <input id="set-logoh" type="range" min="8" max="30" step="1"></label>
+          </fieldset>
+        </div>
 
-        <label class="switch"><input id="set-border" type="checkbox"><span>Border tipis di sekeliling foto</span></label>
-        <label class="switch"><input id="set-timestamp" type="checkbox"><span>Tampilkan timestamp di bawah foto</span></label>
+        <div class="card">
+          <h2 class="card-title"><span data-icon="layout" aria-hidden="true"></span>Susunan halaman</h2>
+          <div class="form">
+            <div class="field perpage">
+              <span id="perpage-label">Jumlah foto per halaman: <output id="set-perpage-out" for="set-perpage">4</output></span>
+              <div class="stepper">
+                <button type="button" id="perpage-dec" class="btn tonal step" aria-label="Kurangi jumlah foto per halaman" data-icon="minus"></button>
+                <input id="set-perpage" type="range" min="1" max="24" step="1" aria-labelledby="perpage-label">
+                <button type="button" id="perpage-inc" class="btn tonal step" aria-label="Tambah jumlah foto per halaman" data-icon="plus"></button>
+              </div>
+              <div class="chips" id="perpage-chips" role="group" aria-label="Pilihan cepat jumlah foto per halaman">
+                <button type="button" class="chip" data-n="1">1</button>
+                <button type="button" class="chip" data-n="2">2</button>
+                <button type="button" class="chip" data-n="4">4</button>
+                <button type="button" class="chip" data-n="6">6</button>
+                <button type="button" class="chip" data-n="9">9</button>
+                <button type="button" class="chip" data-n="12">12</button>
+                <button type="button" class="chip" data-n="16">16</button>
+                <button type="button" class="chip" data-n="20">20</button>
+                <button type="button" class="chip" data-n="24">24</button>
+              </div>
+              <div class="layout-preview">
+                <div id="layout-mini" class="mini-page" role="img" aria-label="Pratinjau susunan foto pada halaman A4"></div>
+                <div class="layout-text">
+                  <p id="layout-desc" class="small"></p>
+                  <p id="layout-note" class="small muted"></p>
+                </div>
+              </div>
+            </div>
+
+            <label class="field"><span>Margin halaman: <output id="set-margin-out">10 mm</output></span>
+              <input id="set-margin" type="range" min="5" max="25" step="1"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title"><span data-icon="image" aria-hidden="true"></span>Tampilan foto</h2>
+          <label class="switch"><input id="set-border" type="checkbox"><span>Border tipis di sekeliling foto</span></label>
+          <label class="switch"><input id="set-timestamp" type="checkbox"><span>Tampilkan timestamp di bawah foto</span></label>
+        </div>
       </form>
 
       <div class="card info">
-        <p>Kertas: <strong>A4 Portrait</strong>. Warna mengikuti foto asli. Rasio foto tidak diubah.</p>
-        <p>Tanggal dan waktu pembuatan dicetak otomatis saat Generate: <strong id="set-now"></strong></p>
-        <p>Perkiraan hasil: <strong id="set-estimate"></strong></p>
+        <p><span data-icon="info" aria-hidden="true"></span><span>Kertas <strong>A4 Portrait</strong>. Warna mengikuti foto asli. Rasio foto tidak diubah.</span></p>
+        <p><span data-icon="clock" aria-hidden="true"></span><span>Tanggal dan waktu pembuatan dicetak otomatis saat Generate: <strong id="set-now"></strong></span></p>
+        <p><span data-icon="file" aria-hidden="true"></span><span>Perkiraan hasil: <strong id="set-estimate"></strong></span></p>
       </div>
 
       <div class="bottom-bar">
-        <button id="btn-generate-3" class="btn filled" type="button">Generate PDF</button>
+        <button id="btn-generate-3" class="btn filled" type="button" data-icon="file">Generate PDF</button>
       </div>
     </section>
 
     <!-- Backup dan Restore -->
     <section id="view-backup" class="view" data-title="Backup dan Restore" hidden>
       <div class="card">
-        <h2>Backup</h2>
-        <p class="muted">Simpan salinan proyek aktif: foto, urutan, timestamp, dan pengaturan PDF. Lakukan secara rutin, karena data hanya tersimpan di browser ini dan bisa hilang jika data aplikasi dibersihkan.</p>
+        <h2 class="card-title"><span data-icon="archive" aria-hidden="true"></span>Backup</h2>
+        <p class="muted">Simpan salinan proyek aktif: foto, urutan, timestamp, logo, dan pengaturan PDF. Lakukan secara rutin, karena data hanya tersimpan di browser ini dan bisa hilang jika data aplikasi dibersihkan.</p>
         <p id="backup-size" class="muted small"></p>
         <div class="btn-row">
-          <button id="btn-backup-zip" class="btn filled" type="button">Simpan ZIP (disarankan)</button>
-          <button id="btn-backup-json" class="btn tonal" type="button">Simpan JSON</button>
+          <button id="btn-backup-zip" class="btn filled" type="button" data-icon="archive">Simpan ZIP (disarankan)</button>
+          <button id="btn-backup-json" class="btn tonal" type="button" data-icon="code">Simpan JSON</button>
         </div>
         <p class="muted small">JSON memuat foto dalam bentuk Base64 sehingga ukurannya sekitar sepertiga lebih besar dari ZIP.</p>
       </div>
 
       <div class="card">
-        <h2>Restore</h2>
+        <h2 class="card-title"><span data-icon="restore" aria-hidden="true"></span>Restore</h2>
         <p class="muted">Pulihkan dari file ZIP atau JSON hasil backup aplikasi ini. Anda akan diminta konfirmasi sebelum proyek aktif diganti.</p>
         <input id="restore-input" type="file" accept=".zip,.json,application/zip,application/json" hidden>
-        <button id="btn-restore" class="btn tonal" type="button">Pilih File Backup</button>
+        <button id="btn-restore" class="btn tonal" type="button" data-icon="restore">Pilih File Backup</button>
       </div>
 
       <div id="backup-progress" class="card" hidden>
@@ -184,14 +243,22 @@
     </section>
 
   </main>
+
+  <nav class="navbar" id="navbar" aria-label="Navigasi utama">
+    <a class="nav-item" href="#/" data-route=""><span class="nav-ind" data-icon="home"></span><span class="nav-label">Beranda</span></a>
+    <a class="nav-item" href="#/upload" data-route="upload"><span class="nav-ind" data-icon="upload"></span><span class="nav-label">Upload</span></a>
+    <a class="nav-item" href="#/manage" data-route="manage"><span class="nav-ind" data-icon="images"><span id="nav-count" class="nav-badge" hidden>0</span></span><span class="nav-label">Foto</span></a>
+    <a class="nav-item" href="#/settings" data-route="settings"><span class="nav-ind" data-icon="sliders"></span><span class="nav-label">PDF</span></a>
+    <a class="nav-item" href="#/backup" data-route="backup"><span class="nav-ind" data-icon="archive"></span><span class="nav-label">Backup</span></a>
+  </nav>
 </div>
 
 <!-- Pratinjau cetak (di luar #app agar tampil sendiri saat window.print) -->
 <section id="view-print" hidden>
   <div class="print-toolbar">
-    <button id="btn-print-back" class="btn text" type="button">Kembali ke aplikasi</button>
+    <button id="btn-print-back" class="btn text" type="button" data-icon="back">Kembali ke aplikasi</button>
     <span id="print-info" class="print-info"></span>
-    <button id="btn-print-now" class="btn filled" type="button">Cetak / Simpan PDF</button>
+    <button id="btn-print-now" class="btn filled" type="button" data-icon="printer">Cetak / Simpan PDF</button>
   </div>
   <p class="print-hint">Di dialog cetak pilih tujuan <strong>Save as PDF</strong> (atau printer fisik), kertas <strong>A4</strong>, orientasi <strong>Portrait</strong>, skala <strong>100%</strong>. Tidak perlu mengubah margin.</p>
   <div id="print-busy" class="print-busy" hidden>
@@ -214,18 +281,18 @@
       <label class="field"><span>Timestamp (waktu pengambilan foto)</span>
         <input id="edit-ts" type="datetime-local" step="1"></label>
       <p class="small src-line">Sumber: <span id="edit-src" class="badge"></span>
-        <button type="button" id="edit-restore-auto" class="btn text small">Kembalikan deteksi awal</button></p>
+        <button type="button" id="edit-restore-auto" class="btn text small" data-icon="restore">Kembalikan deteksi awal</button></p>
       <p id="edit-src-note" class="muted small"></p>
       <label class="field"><span>Posisi urutan</span>
         <input id="edit-pos" type="number" min="1" inputmode="numeric"></label>
       <input id="edit-replace-input" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
-      <button type="button" id="edit-replace" class="btn tonal">Ganti foto</button>
+      <button type="button" id="edit-replace" class="btn tonal"><span data-icon="image" aria-hidden="true"></span><span class="lbl">Ganti foto</span></button>
     </div>
     <footer class="dlg-foot">
-      <button type="button" id="edit-delete" class="btn text danger">Hapus</button>
+      <button type="button" id="edit-delete" class="btn text danger" data-icon="trash">Hapus</button>
       <span class="spacer"></span>
       <button type="button" id="edit-cancel" class="btn text">Batal</button>
-      <button type="submit" id="edit-save" class="btn filled">Simpan</button>
+      <button type="submit" id="edit-save" class="btn filled" data-icon="check">Simpan</button>
     </footer>
   </form>
 </dialog>

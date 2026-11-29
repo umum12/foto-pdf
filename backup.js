@@ -249,6 +249,10 @@
 
   /* ---------- Ekspor ---------- */
 
+  function logoMeta(logo, file) {
+    return { fileName: logo.fileName, mime: logo.mime, width: logo.width, height: logo.height, file: file || null };
+  }
+
   function exportZip(project, photos, onProgress) {
     var list = photos.map(function (p, i) {
       var name = String(i + 1).padStart(3, '0') + '_' + safeName(p.fileName, p.mime);
@@ -256,27 +260,46 @@
       meta.file = 'photos/' + name;
       return { meta: meta, blob: p.imageBlob, name: meta.file };
     });
+    var pm = projectMeta(project);
+    var logoEntry = null;
+    if (project.logo && project.logo.blob) {
+      var lname = 'logo/logo.' + global.Photo.extFor(project.logo.mime);
+      pm.logo = logoMeta(project.logo, lname);
+      logoEntry = { name: lname, blob: project.logo.blob };
+    }
     var projectJson = JSON.stringify({
       app: APP_ID, format: 'zip', version: VERSION,
       exportedAt: new Date().toISOString(),
-      project: projectMeta(project),
+      project: pm,
       photos: list.map(function (x) { return x.meta; })
     }, null, 2);
     var settingsJson = JSON.stringify(project.pdfSettings, null, 2);
     var entries = [
       { name: 'project.json', text: projectJson },
       { name: 'settings.json', text: settingsJson }
-    ].concat(list.map(function (x) { return { name: x.name, blob: x.blob }; }));
+    ].concat(logoEntry ? [logoEntry] : [], list.map(function (x) { return { name: x.name, blob: x.blob }; }));
     return buildZip(entries, onProgress).then(function (blob) {
       return { blob: blob, filename: baseName() + '.zip' };
     });
   }
 
   function exportJson(project, photos, onProgress) {
+    var logoP = (project.logo && project.logo.blob) ? blobToBase64(project.logo.blob) : Promise.resolve(null);
+    return logoP.then(function (logoB64) {
+      return exportJsonWith(project, photos, onProgress, logoB64);
+    });
+  }
+
+  function exportJsonWith(project, photos, onProgress, logoB64) {
+    var pm = projectMeta(project);
+    if (logoB64) {
+      pm.logo = logoMeta(project.logo);
+      pm.logo.dataBase64 = logoB64;
+    }
     var head = JSON.stringify({
       app: APP_ID, format: 'json', version: VERSION,
       exportedAt: new Date().toISOString(),
-      project: projectMeta(project)
+      project: pm
     });
     var parts = [head.slice(0, -1) + ',"photos":['];
     var chain = Promise.resolve();
@@ -386,6 +409,20 @@
       });
     });
 
+    var logoResult = { logo: null, skipped: null };
+    chain = chain.then(function () {
+      var lm = doc.project.logo;
+      if (!lm || typeof lm !== 'object') return null;
+      return Promise.resolve().then(function () { return loadBlob(lm); }).then(function (blob) {
+        if (!blob || !blob.size) throw new Error('kosong');
+        return global.Photo.processLogoBlob(blob, typeof lm.fileName === 'string' ? lm.fileName : null);
+      }).then(function (logo) {
+        logoResult.logo = logo;
+      }, function (e) {
+        logoResult.skipped = e && e.message === 'kosong' ? 'file logo tidak ditemukan di backup.'
+          : (e && e.userMessage ? e.userMessage : 'file logo rusak.');
+      });
+    });
     return chain.then(function () {
       if (doc.photos.length > 0 && out.length === 0) {
         throw fail('Tidak ada foto di backup yang bisa dipulihkan.');
@@ -403,6 +440,8 @@
         },
         photos: out,
         skipped: skipped,
+        logo: logoResult.logo,
+        logoSkipped: logoResult.skipped,
         totalInFile: doc.photos.length
       };
     });
