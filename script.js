@@ -1253,11 +1253,41 @@
     return ios && !/CriOS|FxiOS|EdgiOS/.test(ua);
   }
 
-  /* Tombol tampil bila aplikasi belum terpasang DAN pemasangan mungkin dilakukan:
-   * browser memberi prompt native (Chrome/Edge/Android), atau iOS Safari (petunjuk manual). */
+  /* Dibuka di browser -> tombol tampil. Dibuka sebagai aplikasi terpasang (PWA) -> tersembunyi.
+   * Bila browser tidak memberi prompt native (mis. iOS, Firefox, atau Chrome belum siap),
+   * tombol menampilkan petunjuk pemasangan manual yang sesuai perangkat. */
   function refreshInstallButton() {
-    var show = !isStandalone() && (!!installEvt || isIosSafari());
-    $('#btn-install').hidden = !show;
+    $('#btn-install').hidden = isStandalone();
+  }
+
+  function installHelp() {
+    var ua = navigator.userAgent || '';
+    var secure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    var paras;
+    if (!secure) {
+      paras = ['Pemasangan membutuhkan alamat HTTPS. Buka aplikasi lewat alamat https:// (mis. GitHub Pages), lalu coba lagi.'];
+    } else if (isIosSafari()) {
+      paras = [
+        '1. Ketuk tombol Bagikan (kotak dengan panah ke atas) di bilah Safari.',
+        '2. Pilih "Tambahkan ke Layar Utama".',
+        '3. Ketuk "Tambah". Aplikasi muncul di layar utama dan bisa dipakai tanpa internet.'
+      ];
+    } else if (/iPad|iPhone|iPod/.test(ua)) {
+      paras = ['Di iPhone/iPad, pemasangan hanya bisa lewat Safari. Buka alamat aplikasi di Safari, lalu pilih Bagikan → Tambahkan ke Layar Utama.'];
+    } else if (/Android/.test(ua)) {
+      paras = [
+        '1. Ketuk menu ⋮ di pojok kanan atas browser.',
+        '2. Pilih "Instal aplikasi" atau "Tambahkan ke layar utama".',
+        '3. Konfirmasi. Setelah itu buka aplikasi dari ikon di layar utama.',
+        'Bila pilihan itu tidak ada, pastikan memakai Chrome atau browser lain yang mendukung PWA, lalu muat ulang halaman dan coba lagi.'
+      ];
+    } else {
+      paras = [
+        'Di Chrome atau Edge, klik ikon pasang di ujung kanan kolom alamat, atau buka menu → "Instal Dokumentasi Pengiriman".',
+        'Firefox desktop belum mendukung pemasangan aplikasi web.'
+      ];
+    }
+    return confirmDialog({ title: 'Cara memasang aplikasi', paragraphs: paras, yes: 'Mengerti' });
   }
 
   function initInstall() {
@@ -1286,16 +1316,8 @@
           if (r && r.outcome === 'dismissed') toast('Pemasangan dibatalkan. Tombol akan muncul lagi saat browser mengizinkan.');
         }).catch(function () { /* abaikan */ }).then(refreshInstallButton);
         refreshInstallButton();
-      } else if (isIosSafari()) {
-        confirmDialog({
-          title: 'Pasang di iPhone / iPad',
-          paragraphs: [
-            '1. Ketuk tombol Bagikan (kotak dengan panah ke atas) di bilah Safari.',
-            '2. Pilih "Tambahkan ke Layar Utama".',
-            '3. Ketuk "Tambah". Aplikasi muncul di layar utama dan bisa dipakai tanpa internet.'
-          ],
-          yes: 'Mengerti'
-        });
+      } else {
+        installHelp();
       }
     });
     refreshInstallButton();
