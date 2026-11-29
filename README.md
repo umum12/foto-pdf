@@ -21,7 +21,7 @@ Semua alamat dalam aplikasi bersifat relatif, jadi aplikasi berjalan baik di sub
 
 - **Android (Chrome):** buka alamat aplikasi, lalu tekan tombol **Pasang aplikasi ke layar utama** di halaman utama (memakai dialog pemasangan bawaan browser), atau menu ⋮ → **Instal aplikasi**.
 - **iPhone/iPad (Safari):** iOS tidak menyediakan dialog pemasangan otomatis; tombol yang sama menampilkan petunjuk **Bagikan → Tambahkan ke Layar Utama**.
-- Tombol hanya tampil bila aplikasi belum terpasang dan hilang otomatis setelah pemasangan berhasil atau bila aplikasi dibuka dari layar utama.
+- Tombol **tampil bila aplikasi dibuka di browser** dan **tersembunyi bila dibuka sebagai aplikasi terpasang** (dari layar utama). Bila browser tidak memberi dialog pemasangan otomatis, tombol menampilkan petunjuk manual sesuai perangkat. Pemasangan membutuhkan HTTPS (GitHub Pages sudah HTTPS).
 - **Desktop (Chrome/Edge):** klik ikon pasang di ujung kanan kolom alamat, atau menu → **Instal Dokumentasi Pengiriman**.
 
 Setelah dibuka sekali dengan internet, aplikasi bisa dipakai tanpa koneksi.
@@ -36,6 +36,15 @@ Setelah dibuka sekali dengan internet, aplikasi bisa dipakai tanpa koneksi.
 6. Kirim PDF ke PC lewat WhatsApp, kabel data, atau cara lain, lalu cetak.
 
 Tombol **Kembali ke aplikasi** ada di layar pratinjau; proyek tidak hilang. Tombol **Cetak / Simpan PDF** membuka ulang dialog cetak bila tertutup.
+
+## Keterangan foto (opsional)
+
+Di **Kelola Foto → Edit**, centang **Tambahkan Keterangan** untuk menampilkan kolom teks (maks. 120 karakter). Bila tidak dicentang, kolom disembunyikan dan foto tampil seperti biasa (default: tanpa keterangan).
+
+- Keterangan disimpan **per foto** (ikut Backup dan Restore) dan tidak mengubah foto maupun timestamp aslinya. Teks yang sudah diketik tetap tersimpan bila kotak dicentang ulang.
+- Di PDF urutannya: **foto → keterangan → timestamp**, rata tengah. Keterangan hanya tampil bila **diaktifkan dan diisi**.
+- Foto tanpa keterangan memakai tata letak yang sama seperti sebelumnya; hanya foto berketerangan yang sedikit lebih pendek untuk memberi ruang teks.
+- Ukuran huruf keterangan menyesuaikan lebar kotak (11 → 6,5 pt) dan maksimal 3 baris. Bila foto per halaman sangat banyak dan teks terlalu panjang, teks dipotong dengan "…" dan aplikasi memberi peringatan di layar pratinjau.
 
 ## Logo perusahaan di header
 

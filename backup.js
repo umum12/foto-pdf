@@ -56,7 +56,9 @@
       currentOrder: p.currentOrder,
       createdAt: p.createdAt,
       signature: p.signature || null,
-      fileLastModified: p.fileLastModified || null
+      fileLastModified: p.fileLastModified || null,
+      captionEnabled: p.captionEnabled === true,
+      caption: typeof p.caption === 'string' ? p.caption : ''
     };
   }
 
@@ -344,7 +346,9 @@
       currentOrder: num(m.currentOrder, index),
       createdAt: num(m.createdAt, Date.now()),
       signature: typeof m.signature === 'string' ? m.signature : null,
-      fileLastModified: num(m.fileLastModified, null)
+      fileLastModified: num(m.fileLastModified, null),
+      captionEnabled: m.captionEnabled === true,
+      caption: typeof m.caption === 'string' ? m.caption.replace(/\s+/g, ' ').trim().slice(0, 120) : ''
     };
   }
 

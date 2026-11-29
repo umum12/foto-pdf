@@ -427,7 +427,8 @@
       h('div', { class: 'pc-info' },
         h('div', { class: 'pc-ts' + (p.timestamp == null ? ' empty' : ''), text: tsText(p) }),
         h('span', { class: 'badge ' + src.cls, text: src.label, title: src.tip }),
-        h('div', { class: 'pc-name', text: p.fileName, title: p.fileName })),
+        h('div', { class: 'pc-name', text: p.fileName, title: p.fileName }),
+        PDF.captionOf(p) ? h('div', { class: 'pc-cap', text: PDF.captionOf(p), title: 'Keterangan foto' }) : null),
       h('div', { class: 'pc-actions' },
         h('span', { class: 'drag-handle', 'aria-hidden': 'true', title: 'Seret untuk mengubah urutan' }, iconSvg('drag')),
         iconBtn('up', 'Naikkan foto ' + (i + 1), function () { movePhoto(i, i - 1); }, i === 0),
@@ -647,11 +648,25 @@
     badge.className = 'badge ' + src.cls;
     badge.textContent = src.label;
     $('#edit-src-note').textContent = src.tip;
+    $('#edit-cap-on').checked = p.captionEnabled === true;
+    $('#edit-cap').value = typeof p.caption === 'string' ? p.caption : '';
+    syncCaptionField(false);
     $('#edit-restore-auto').hidden = p.timestampSource !== 'MANUAL';
     var pos = $('#edit-pos');
     pos.max = String(n);
     pos.value = String(idx + 1);
   }
+
+  /* Checkbox mencentang -> field keterangan tampil; tidak dicentang -> disembunyikan
+   * (teks yang sudah diketik tetap disimpan di field agar tidak hilang bila dicentang lagi). */
+  function syncCaptionField(focus) {
+    var on = $('#edit-cap-on').checked;
+    $('#edit-cap-field').hidden = !on;
+    $('#edit-cap-count').textContent = $('#edit-cap').value.length + '/120';
+    if (on && focus) $('#edit-cap').focus();
+  }
+
+  function cleanCaption(v) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, 120); }
 
   function openEdit(id) {
     var idx = state.photos.findIndex(function (p) { return p.id === id; });
@@ -689,7 +704,12 @@
     var posRaw = parseInt($('#edit-pos').value, 10);
     var toIdx = clamp(isFinite(posRaw) ? posRaw : idx + 1, 1, n) - 1;
 
-    var save = tsChanged ? DB.putPhoto(p) : Promise.resolve();
+    var capOn = $('#edit-cap-on').checked;
+    var capText = cleanCaption($('#edit-cap').value);
+    var capChanged = capOn !== (p.captionEnabled === true) || capText !== (typeof p.caption === 'string' ? p.caption : '');
+    if (capChanged) { p.captionEnabled = capOn; p.caption = capText; }
+
+    var save = (tsChanged || capChanged) ? DB.putPhoto(p) : Promise.resolve();
     return persistOrReload(save).then(function () {
       closeEdit();
       if (toIdx !== idx) return reorderTo(idx, toIdx);
@@ -708,6 +728,8 @@
       edit.id = null;
     });
     $('#edit-ts').addEventListener('input', function () { edit.restoreAuto = false; });
+    $('#edit-cap-on').addEventListener('change', function () { syncCaptionField(true); });
+    $('#edit-cap').addEventListener('input', function () { $('#edit-cap-count').textContent = this.value.length + '/120'; });
     $('#edit-restore-auto').addEventListener('click', function () {
       var p = byId(edit.id);
       if (!p) return;
@@ -732,6 +754,7 @@
       $('.lbl', btn).textContent = 'Memproses…';
       var keepTs = $('#edit-ts').value;
       var tsDirty = keepTs !== edit.initialTs;
+      var keepCapOn = $('#edit-cap-on').checked, keepCap = $('#edit-cap').value;
       Photo.processFile(f).then(function (data) {
         var old = {
           imageBlob: p.imageBlob, thumbBlob: p.thumbBlob, width: p.width, height: p.height, mime: p.mime,
@@ -748,6 +771,7 @@
           var idx = state.photos.indexOf(p);
           fillEdit(p, idx);
           if (tsDirty) { $('#edit-ts').value = keepTs; }
+          $('#edit-cap-on').checked = keepCapOn; $('#edit-cap').value = keepCap; syncCaptionField(false);
           renderManage();
           toast('Foto diganti.', 'ok');
         }, function (e) {
@@ -1058,6 +1082,7 @@
         if (token !== printToken) return;
         var failed = images.failed + decodeFailed;
         $('#print-info').textContent = info.pages + ' halaman · A4 Portrait';
+        if (info.clipped) toast(info.clipped + ' keterangan terlalu panjang untuk ukuran kotak dan dipotong dengan "…". Kurangi foto per halaman atau persingkat teksnya.', 'error');
         $('#btn-print-now').disabled = false;
         document.title = pdfTitle();
         fitPreview();

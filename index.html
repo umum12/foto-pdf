@@ -304,6 +304,9 @@
       <p class="small src-line">Sumber: <span id="edit-src" class="badge"></span>
         <button type="button" id="edit-restore-auto" class="btn text small" data-icon="restore">Kembalikan deteksi awal</button></p>
       <p id="edit-src-note" class="muted small"></p>
+      <label class="switch"><input id="edit-cap-on" type="checkbox"><span>Tambahkan Keterangan<small class="muted">Teks tampil di PDF, di antara foto dan timestamp.</small></span></label>
+      <label class="field" id="edit-cap-field" hidden><span>Keterangan foto <output id="edit-cap-count" class="cap-count">0/120</output></span>
+        <input id="edit-cap" type="text" maxlength="120" placeholder="Mis. Gedung A, lantai 2" enterkeyhint="done"></label>
       <label class="field"><span>Posisi urutan</span>
         <input id="edit-pos" type="number" min="1" inputmode="numeric"></label>
       <input id="edit-replace-input" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>

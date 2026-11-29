@@ -31,6 +31,15 @@
   var CAP_MIN_ONE_LINE_PT = 7;  // di bawah ini pindah ke dua baris
   var CAP_MAX_TWO_LINE_PT = 8;
 
+  // Keterangan foto (teks bebas dari pengguna), tampil di antara foto dan timestamp.
+  var NOTE_MAX_LINES = 3;
+  var NOTE_MIN_PT = 6.5;
+  var NOTE_LINE_K = 1.25;     // tinggi baris = ukuran huruf × 1,25
+  var NOTE_GAP = 0.8;         // mm di atas keterangan
+  var NOTE_PAD = 0.6;         // mm cadangan tinggi
+  var NOTE_SAFETY = 1.03;     // pengukuran dilebihkan sedikit agar tidak pernah terpotong tak terduga
+  var NOTE_FONT = 'Arial, Helvetica, "Liberation Sans", sans-serif';
+
   var DEFAULTS = {
     title: 'Dokumentasi Pengiriman',
     tagline: 'Bukti pengiriman koran & dokumen',
@@ -121,8 +130,72 @@
     return { lines: lines, pt: Math.round(pt * 100) / 100, h: lines * lineMm + 0.6, gap: 1 };
   }
 
+  /* Teks keterangan foto: hanya ada bila diaktifkan DAN diisi. */
+  function captionOf(p) {
+    if (!p || p.captionEnabled !== true || typeof p.caption !== 'string') return '';
+    return p.caption.replace(/\s+/g, ' ').trim();
+  }
+
+  var measureCtx = null;
+  function textWidthMm(str, pt) {
+    if (measureCtx === null) {
+      try { measureCtx = document.createElement('canvas').getContext('2d') || false; } catch (e) { measureCtx = false; }
+    }
+    if (measureCtx) {
+      measureCtx.font = '600 ' + (pt * 96 / 72) + 'px ' + NOTE_FONT;
+      return measureCtx.measureText(str).width * 25.4 / 96 * NOTE_SAFETY;
+    }
+    return str.length * pt / PT_PER_MM * 0.6 * NOTE_SAFETY; // cadangan bila canvas tidak ada
+  }
+
+  /* Jumlah baris bila teks dibungkus per kata (kata yang terlalu panjang dipecah per huruf). */
+  function countLines(text, maxMm, pt) {
+    var lines = 1, cur = '';
+    text.split(' ').forEach(function (w) {
+      var tryStr = cur ? cur + ' ' + w : w;
+      if (textWidthMm(tryStr, pt) <= maxMm) { cur = tryStr; return; }
+      if (cur) { lines++; cur = ''; }
+      if (textWidthMm(w, pt) <= maxMm) { cur = w; return; }
+      Array.prototype.forEach.call(w, function (ch) {
+        if (cur && textWidthMm(cur + ch, pt) > maxMm) { lines++; cur = ch; } else { cur += ch; }
+      });
+    });
+    return lines;
+  }
+
+  var noteCache = new Map();
+  /* Ukuran keterangan untuk lebar sel tertentu: huruf sebesar mungkin yang muat dalam
+   * NOTE_MAX_LINES baris; bila tetap tidak muat, huruf minimum dan sisanya dipotong (…). */
+  function noteSpec(text, cellW) {
+    if (!text) return null;
+    var key = Math.round(cellW * 10) + '|' + text;
+    var hit = noteCache.get(key);
+    if (hit) return hit;
+    var avail = Math.max(5, cellW - 1.2);
+    var start = cellW >= 120 ? 11 : cellW >= 80 ? 10 : cellW >= 55 ? 9 : 8.5;
+    var pt = start, lines = 1, fits = false;
+    for (; pt >= NOTE_MIN_PT - 1e-6; pt -= 0.5) {
+      lines = countLines(text, avail, pt);
+      if (lines <= NOTE_MAX_LINES) { fits = true; break; }
+    }
+    if (!fits) { pt = NOTE_MIN_PT; lines = NOTE_MAX_LINES; }
+    var lineMm = pt / PT_PER_MM * NOTE_LINE_K;
+    var spec = { text: text, lines: lines, pt: Math.round(pt * 100) / 100, lineMm: lineMm,
+      textH: lines * lineMm + NOTE_PAD, h: lines * lineMm + NOTE_PAD + NOTE_GAP, clipped: !fits };
+    if (noteCache.size > 2000) noteCache.clear();
+    noteCache.set(key, spec);
+    return spec;
+  }
+
+  /* Kotak foto (mm) untuk satu foto di layout L. Foto tanpa keterangan memakai kotak penuh
+   * (sama seperti sebelumnya); foto berketerangan lebih pendek sebesar tinggi keterangannya. */
+  function photoBox(L, p) {
+    var note = noteSpec(captionOf(p), L.cellW);
+    return { boxW: L.boxW, boxH: note ? L.boxH - note.h : L.boxH, note: note };
+  }
+
   /* Hitung layout untuk satu pilihan kolom. */
-  function layoutForCols(s, cols, ratios) {
+  function layoutForCols(s, cols, ratios, notes) {
     var per = s.perPage;
     var rows = Math.ceil(per / cols);
     var gap = gapFor(per);
@@ -138,8 +211,9 @@
     var boxW = cellW - 2 * bw;
     var boxH = cellH - cap.h - cap.gap - 2 * bw;
     var area = 0, minSide = Infinity;
-    ratios.forEach(function (r) {
-      var f = fitInBox(r, boxW, boxH);
+    ratios.forEach(function (r, i) {
+      var ns = notes && notes[i] ? noteSpec(notes[i], cellW) : null;
+      var f = fitInBox(r, boxW, ns ? boxH - ns.h : boxH);
       area += f.w * f.h;
       minSide = Math.min(minSide, f.w, f.h);
     });
@@ -163,11 +237,12 @@
   function chooseLayout(settingsIn, photos) {
     var s = normalizeSettings(settingsIn);
     var ratios = (photos && photos.length ? photos : []).map(ratioOf);
+    var notes = (photos && photos.length ? photos : []).map(captionOf);
     if (!ratios.length) ratios = [DEFAULT_RATIO];
     var best = null;
     var maxCols = Math.min(s.perPage, MAX_COLS);
     for (var c = 1; c <= maxCols; c++) {
-      var L = layoutForCols(s, c, ratios);
+      var L = layoutForCols(s, c, ratios, notes);
       if (!best) { best = L; continue; }
       var d = L.score - best.score;
       var eps = best.score * 0.002;
@@ -194,7 +269,8 @@
     var chain = Promise.resolve();
     photos.forEach(function (p, i) {
       chain = chain.then(function () {
-        var fit = fitInBox(ratioOf(p), L.boxW, L.boxH);
+        var pb = photoBox(L, p);
+        var fit = fitInBox(ratioOf(p), pb.boxW, pb.boxH);
         var target = clamp(Math.ceil(Math.max(fit.w, fit.h) / 25.4 * PRINT_DPI), MIN_PRINT_EDGE, MAX_PRINT_EDGE);
         var edge = Math.max(p.width || 0, p.height || 0);
         var getBlob = edge > target * 1.3
@@ -266,7 +342,18 @@
     return c;
   }
 
-  /* Bangun semua halaman ke dalam `root`. Mengembalikan { pages, layout }. */
+  function buildNote(spec) {
+    var n = el('div', 'pg-note', spec.text);
+    n.style.fontSize = spec.pt + 'pt';
+    n.style.lineHeight = mm(spec.lineMm);
+    n.style.height = mm(spec.textH);
+    n.style.marginTop = mm(NOTE_GAP);
+    n.style.webkitLineClamp = String(spec.lines);
+    n.dataset.lines = String(spec.lines);
+    return n;
+  }
+
+  /* Bangun semua halaman ke dalam `root`. Mengembalikan { pages, layout, clipped }. */
   function render(root, photos, settingsIn, images, generatedMs) {
     var s = normalizeSettings(settingsIn);
     root.textContent = '';
@@ -278,6 +365,7 @@
     for (var i = 0; i < photos.length; i += s.perPage) groups.push(photos.slice(i, i + s.perPage));
     var total = groups.length;
     var generated = global.Photo.formatTimestamp(generatedMs);
+    var clipped = 0;
 
     groups.forEach(function (group, pi) {
       var page = el('section', 'pg-page');
@@ -342,7 +430,8 @@
           cell.style.width = mm(L.cellW);
           cell.style.height = mm(L.cellH);
 
-          var fit = fitInBox(ratioOf(p), L.boxW, L.boxH);
+          var pb = photoBox(L, p);
+          var fit = fitInBox(ratioOf(p), pb.boxW, pb.boxH);
           var w = fit.w, h = fit.h;
 
           var url = images.map.get(p.id);
@@ -360,6 +449,8 @@
             cell.appendChild(placeholder(w, h, s.border ? 'bordered' : ''));
           }
 
+          // Urutan: foto → keterangan (bila ada) → timestamp.
+          if (pb.note) { cell.appendChild(buildNote(pb.note)); if (pb.note.clipped) clipped++; }
           if (s.showTimestamp) cell.appendChild(buildCaption(p, L.cap));
           row.appendChild(cell);
         });
@@ -378,7 +469,7 @@
       root.appendChild(page);
     });
 
-    return { pages: total, layout: L };
+    return { pages: total, layout: L, clipped: clipped };
   }
 
   /* Tunggu semua gambar selesai di-decode. Gambar gagal diganti placeholder.
@@ -420,6 +511,9 @@
     estimatePages: estimatePages,
     chooseLayout: chooseLayout,
     fitInBox: fitInBox,
+    captionOf: captionOf,
+    noteSpec: noteSpec,
+    photoBox: photoBox,
     prepareImages: prepareImages,
     render: render,
     settle: settle
