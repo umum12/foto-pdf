@@ -4,7 +4,7 @@
  * versi terbaru otomatis dipakai pada pembukaan berikutnya).
  * Naikkan CACHE_VERSION bila ingin memaksa pembersihan cache lama.
  */
-var CACHE_VERSION = 'v3';
+var CACHE_VERSION = 'v4';
 var CACHE = 'dokumentasi-pengiriman-' + CACHE_VERSION;
 var ASSETS = [
   './',
@@ -15,6 +15,7 @@ var ASSETS = [
   'photo.js',
   'pdf.js',
   'backup.js',
+  'feedback.js',
   'manifest.json',
   'icons/icon-192.png',
   'icons/icon-512.png'

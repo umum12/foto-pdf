@@ -58,6 +58,8 @@
     down: '<path d="M12 5v14"/><path d="m6 13 6 6 6-6"/>',
     drag: '<circle cx="9" cy="6.5" r="1.1"/><circle cx="15" cy="6.5" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/><circle cx="9" cy="17.5" r="1.1"/><circle cx="15" cy="17.5" r="1.1"/>',
     edit: '<path d="M4.5 19.5 5 15.5 15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19z"/><path d="m14 6.5 3.5 3.5"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+    share: '<path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M6 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H18"/>',
     'align-left': '<path d="M4 6.5h16"/><path d="M4 12h10"/><path d="M4 17.5h13"/>',
     'align-center': '<path d="M4 6.5h16"/><path d="M7 12h10"/><path d="M5.5 17.5h13"/>',
     'align-right': '<path d="M4 6.5h16"/><path d="M10 12h10"/><path d="M7 17.5h13"/>'
@@ -99,6 +101,7 @@
     var host = $('#toasts');
     var t = h('div', { class: 'toast' + (kind ? ' ' + kind : ''), role: kind === 'error' ? 'alert' : 'status', text: msg });
     host.appendChild(t);
+    if (global.FX) { if (kind === 'error') FX.error(); else if (kind === 'ok') FX.success(); else FX.notify(); }
     setTimeout(function () { t.remove(); }, ms || (kind === 'error' ? 7000 : 3500));
   }
 
@@ -1229,19 +1232,123 @@
       if (global.console) console.error(ev.error || ev.message);
     });
 
-    // Pasang sebagai aplikasi
-    var deferred = null;
+    initInstall();
+    initFeedback();
+  }
+
+  /* ================= Pasang aplikasi (PWA) ================= */
+
+  var installEvt = null;
+
+  function isStandalone() {
+    try {
+      if (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: minimal-ui)').matches)) return true;
+    } catch (e) { /* abaikan */ }
+    return navigator.standalone === true;
+  }
+
+  function isIosSafari() {
+    var ua = navigator.userAgent || '';
+    var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return ios && !/CriOS|FxiOS|EdgiOS/.test(ua);
+  }
+
+  /* Tombol tampil bila aplikasi belum terpasang DAN pemasangan mungkin dilakukan:
+   * browser memberi prompt native (Chrome/Edge/Android), atau iOS Safari (petunjuk manual). */
+  function refreshInstallButton() {
+    var show = !isStandalone() && (!!installEvt || isIosSafari());
+    $('#btn-install').hidden = !show;
+  }
+
+  function initInstall() {
     window.addEventListener('beforeinstallprompt', function (ev) {
       ev.preventDefault();
-      deferred = ev;
-      $('#btn-install').hidden = false;
+      installEvt = ev;
+      refreshInstallButton();
     });
+    window.addEventListener('appinstalled', function () {
+      installEvt = null;
+      refreshInstallButton();
+      toast('Aplikasi berhasil dipasang.', 'ok');
+    });
+    try {
+      var mq = matchMedia('(display-mode: standalone)');
+      var on = function () { refreshInstallButton(); };
+      if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on);
+    } catch (e) { /* abaikan */ }
+
     $('#btn-install').addEventListener('click', function () {
-      if (!deferred) return;
-      deferred.prompt();
-      deferred.userChoice.then(function () { deferred = null; $('#btn-install').hidden = true; });
+      if (installEvt) {
+        var ev = installEvt;
+        installEvt = null; // prompt hanya bisa dipakai sekali
+        ev.prompt();
+        ev.userChoice.then(function (r) {
+          if (r && r.outcome === 'dismissed') toast('Pemasangan dibatalkan. Tombol akan muncul lagi saat browser mengizinkan.');
+        }).catch(function () { /* abaikan */ }).then(refreshInstallButton);
+        refreshInstallButton();
+      } else if (isIosSafari()) {
+        confirmDialog({
+          title: 'Pasang di iPhone / iPad',
+          paragraphs: [
+            '1. Ketuk tombol Bagikan (kotak dengan panah ke atas) di bilah Safari.',
+            '2. Pilih "Tambahkan ke Layar Utama".',
+            '3. Ketuk "Tambah". Aplikasi muncul di layar utama dan bisa dipakai tanpa internet.'
+          ],
+          yes: 'Mengerti'
+        });
+      }
     });
-    window.addEventListener('appinstalled', function () { $('#btn-install').hidden = true; });
+    refreshInstallButton();
+  }
+
+  /* ================= Getar & suara ================= */
+
+  function initFeedback() {
+    if (!global.FX) return;
+    var pairs = [['vibrate', '#fx-vibrate', '#fx-vibrate-note', 'Getaran singkat saat tombol ditekan serta saat proses berhasil atau gagal.', 'Tidak didukung oleh perangkat atau browser ini (mis. iPhone).'],
+                 ['sound', '#fx-sound', '#fx-sound-note', 'Efek suara pendek untuk tombol dan hasil proses. Atur volume lewat volume media.', 'Tidak didukung oleh browser ini.']];
+    pairs.forEach(function (x) {
+      var name = x[0], box = $(x[1]), note = $(x[2]);
+      var ok = FX.supports[name];
+      box.checked = ok && FX.prefs[name];
+      box.disabled = !ok;
+      note.textContent = ok ? x[3] : x[4];
+      box.addEventListener('change', function () {
+        FX.set(name, box.checked);
+        if (box.checked) FX.success(); // contoh langsung
+      });
+    });
+    // Efek tekan untuk semua kontrol interaktif
+    document.addEventListener('click', function (ev) {
+      var t = ev.target.closest && ev.target.closest('button, a.btn, a.menu-item, a.nav-item, .chip, .seg, .switch, .icon-btn');
+      if (!t || t.disabled || t.getAttribute('aria-disabled') === 'true') return;
+      FX.tap();
+    }, true);
+  }
+
+  /* ================= Splash ================= */
+
+  var splashDone = false;
+  var SPLASH_MIN_MS = 800;
+
+  function splashStep(pct, text) {
+    var bar = $('#splash-bar');
+    if (!bar || splashDone) return;
+    bar.style.width = pct + '%';
+    if (bar.parentNode) bar.parentNode.setAttribute('aria-valuenow', String(pct));
+    if (text) $('#splash-status').textContent = text;
+  }
+
+  function hideSplash() {
+    var el = $('#splash');
+    if (!el || splashDone) return;
+    splashStep(100, 'Siap');
+    var wait = Math.max(250, SPLASH_MIN_MS - (window.performance ? performance.now() : 0));
+    setTimeout(function () {
+      splashDone = true;
+      el.classList.add('leaving');
+      setTimeout(function () { el.remove(); }, 450);
+    }, wait);
   }
 
   function registerServiceWorker() {
@@ -1256,15 +1363,20 @@
   function fatal(e) {
     $('#fatal-msg').textContent = (e && e.userMessage) || 'Terjadi kesalahan saat memulai aplikasi.';
     $('#fatal').hidden = false;
+    splashDone = true;
+    var sp = $('#splash'); if (sp) sp.remove();
     $('#fatal-retry').onclick = function () { location.reload(); };
   }
 
   function init() {
     hydrateIcons(document);
+    splashStep(15, 'Mempersiapkan aplikasi…');
     bindEvents();
     registerServiceWorker();
+    setTimeout(hideSplash, 10000); // pengaman: jangan pernah menahan layar
 
     return DB.open().then(function () {
+      splashStep(40, 'Membuka penyimpanan…');
       return DB.getProject();
     }).then(function (p) {
       if (p) return p;
@@ -1274,11 +1386,14 @@
       p.pdfSettings = PDF.normalizeSettings(p.pdfSettings);
       if (!p.logo || !p.logo.blob) p.logo = null;
       state.project = p;
+      splashStep(65, 'Memuat pengaturan…');
       return reloadFromDb();
     }).then(function () {
       writeSettingsForm(state.project.pdfSettings);
+      splashStep(90, 'Menyiapkan tampilan…');
       DB.persist();
       route();
+      hideSplash();
     }).catch(function (e) {
       fatal(e);
     });

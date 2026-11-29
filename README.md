@@ -10,7 +10,7 @@ Aplikasi web (PWA) untuk mengubah kumpulan foto bukti pengiriman koran atau doku
 
 1. Buat repository baru di GitHub (misalnya `dokumentasi-pengiriman`), publik atau privat sesuai paket akun Anda.
 2. Ekstrak `dokumentasi-pengiriman.zip`. Semua file berada langsung di root ZIP, jadi isinya bisa langsung dimasukkan ke root repository:
-   `index.html`, `style.css`, `script.js`, `db.js`, `photo.js`, `pdf.js`, `backup.js`, `manifest.json`, `sw.js`, `README.md`, dan folder `icons/`.
+   `index.html`, `style.css`, `script.js`, `db.js`, `photo.js`, `pdf.js`, `backup.js`, `feedback.js`, `manifest.json`, `sw.js`, `README.md`, dan folder `icons/`.
 3. Unggah semua file tersebut ke repository (tombol **Add file → Upload files**, atau lewat `git add . && git commit && git push`).
 4. Buka **Settings → Pages**. Pada **Build and deployment**, pilih **Deploy from a branch**, branch `main`, folder `/ (root)`, lalu **Save**.
 5. Tunggu 1–2 menit. Alamat aplikasi: `https://<username>.github.io/<nama-repository>/`.
@@ -19,7 +19,9 @@ Semua alamat dalam aplikasi bersifat relatif, jadi aplikasi berjalan baik di sub
 
 ## Memasang sebagai aplikasi (PWA)
 
-- **Android (Chrome):** buka alamat aplikasi, lalu tekan tombol **Pasang aplikasi ke layar utama** di halaman utama, atau menu ⋮ → **Instal aplikasi** / **Tambahkan ke layar utama**.
+- **Android (Chrome):** buka alamat aplikasi, lalu tekan tombol **Pasang aplikasi ke layar utama** di halaman utama (memakai dialog pemasangan bawaan browser), atau menu ⋮ → **Instal aplikasi**.
+- **iPhone/iPad (Safari):** iOS tidak menyediakan dialog pemasangan otomatis; tombol yang sama menampilkan petunjuk **Bagikan → Tambahkan ke Layar Utama**.
+- Tombol hanya tampil bila aplikasi belum terpasang dan hilang otomatis setelah pemasangan berhasil atau bila aplikasi dibuka dari layar utama.
 - **Desktop (Chrome/Edge):** klik ikon pasang di ujung kanan kolom alamat, atau menu → **Instal Dokumentasi Pengiriman**.
 
 Setelah dibuka sekali dengan internet, aplikasi bisa dipakai tanpa koneksi.
@@ -67,6 +69,12 @@ Data hanya tersimpan di browser perangkat ini. Lakukan backup rutin; data bisa h
 - **JSON:** satu file mandiri, foto dalam Base64 (ukuran lebih besar sekitar sepertiga).
 - **Restore:** pilih file ZIP atau JSON. Struktur divalidasi, foto yang rusak dilewati dan dilaporkan, dan **konfirmasi selalu diminta** sebelum proyek aktif diganti. Restore bersifat atomik: bila gagal, data lama tidak berubah.
 
+## Splash screen, getar, dan suara
+
+- **Splash screen** tampil saat aplikasi dibuka, dengan spinner, bilah kemajuan, dan teks status ("Mempersiapkan aplikasi…", "Membuka penyimpanan…", "Memuat foto…"). Beranda muncul dengan transisi halus begitu penyimpanan dan data siap; splash ditahan paling lama sekitar 0,8 detik agar tidak berkedip. Pada Android, layar pembuka bawaan sistem memakai ikon dan warna dari `manifest.json`.
+- **Getar dan suara** untuk tombol ditekan, proses berhasil, gagal, dan notifikasi. Suara disintesis lewat Web Audio (tidak ada berkas audio, tetap bekerja offline). Keduanya bisa dinyalakan atau dimatikan terpisah di kartu **Getar dan suara** pada Beranda; pilihan tersimpan di perangkat.
+- Getar memakai Vibration API yang didukung Chrome/Edge/Firefox di Android; iPhone tidak mendukungnya sehingga pengaturan getar dinonaktifkan di sana. Suara mengikuti volume media perangkat.
+
 ## Tampilan
 
 Antarmuka mobile-first: navigasi bawah (Beranda, Upload, Foto, PDF, Backup; menjadi rel samping di layar lebar), ikon garis konsisten, tombol minimal 44 px, bilah aksi menempel di bawah, dialog berbentuk bottom sheet di HP, serta mode gelap otomatis mengikuti pengaturan perangkat.
@@ -94,6 +102,7 @@ photo.js        Deteksi format, pembaca EXIF, timestamp, thumbnail
 pdf.js          Penyusun halaman A4 untuk print
 backup.js       Backup/restore JSON dan ZIP (penulis dan pembaca ZIP sendiri)
 manifest.json   Web App Manifest
+feedback.js     Getar dan suara (Vibration API, Web Audio)
 sw.js           Service worker (offline)
 icons/          icon-192.png, icon-512.png
 ```

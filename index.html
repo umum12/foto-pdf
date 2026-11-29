@@ -13,6 +13,21 @@
 </head>
 <body>
 
+<!-- Splash screen: tampil sejak awal, dihapus setelah aplikasi siap -->
+<div id="splash" class="splash" role="status" aria-live="polite">
+  <div class="splash-center">
+    <div class="splash-logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" class="ico"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/></svg>
+    </div>
+    <h1 class="splash-name">Dokumentasi Pengiriman</h1>
+    <p class="splash-tag">Foto bukti kirim jadi PDF A4 siap cetak</p>
+  </div>
+  <div class="splash-load">
+    <div class="splash-row"><span class="spinner" aria-hidden="true"></span><span id="splash-status">Mempersiapkan aplikasi…</span></div>
+    <div class="progress splash-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="5"><div id="splash-bar" style="width:5%"></div></div>
+  </div>
+</div>
+
 <div id="app">
   <header class="appbar" id="appbar" hidden>
     <button id="btn-back" class="icon-btn" type="button" aria-label="Kembali" data-icon="back" hidden></button>
@@ -64,6 +79,12 @@
       </nav>
 
       <button id="btn-install" class="btn tonal install" type="button" data-icon="download" hidden>Pasang aplikasi ke layar utama</button>
+
+      <div class="card fx-card">
+        <h2 class="card-title"><span data-icon="bell" aria-hidden="true"></span>Getar dan suara</h2>
+        <label class="switch"><input id="fx-vibrate" type="checkbox"><span>Getar<small id="fx-vibrate-note" class="muted"></small></span></label>
+        <label class="switch"><input id="fx-sound" type="checkbox"><span>Suara<small id="fx-sound-note" class="muted"></small></span></label>
+      </div>
       <p class="privacy"><span data-icon="shield" aria-hidden="true"></span><span>Semua foto diproses dan disimpan di perangkat ini. Tidak ada yang dikirim ke server.</span></p>
     </section>
 
@@ -325,6 +346,7 @@
 <script src="photo.js"></script>
 <script src="pdf.js"></script>
 <script src="backup.js"></script>
+<script src="feedback.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
