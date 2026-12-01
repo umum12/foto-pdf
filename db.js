@@ -1,8 +1,8 @@
 /* db.js — Penyimpanan lokal berbasis IndexedDB.
  *
  * Dua object store:
- *   projects : satu proyek aktif (id = "active")
- *   photos   : foto sebagai Blob + metadata (index: projectId)
+ *   projects : banyak proyek (id unik; data lama ber-id "active" tetap berlaku)
+ *   photos   : foto sebagai Blob + metadata (index: projectId); satu foto milik tepat satu proyek
  *
  * Semua fungsi mengembalikan Promise. Error dibungkus menjadi Error dengan
  * properti `code` dan `userMessage` (bahasa Indonesia) agar mudah ditampilkan.
@@ -12,7 +12,7 @@
 
   var DB_NAME = 'dokumentasi-pengiriman';
   var DB_VERSION = 1;
-  var ACTIVE_ID = 'active';
+  var LEGACY_ID = 'active'; // id proyek tunggal pada versi lama; tetap dipakai sebagai proyek biasa
 
   var dbPromise = null;
 
@@ -109,10 +109,20 @@
     });
   }
 
-  /* Perbarui updatedAt proyek di dalam transaksi yang sama. */
+  /* Proyek yang sedang dibuka. Semua operasi foto hanya menyentuh proyek ini, jadi
+   * foto proyek lain tidak mungkin ikut terbaca atau terubah. */
+  var currentId = null;
+
+  function setCurrent(id) { currentId = id || null; }
+  function needCurrent() {
+    if (!currentId) throw makeError('noproject', 'Tidak ada proyek yang sedang dibuka.');
+    return currentId;
+  }
+
+  /* Perbarui updatedAt proyek yang sedang dibuka di dalam transaksi yang sama. */
   function touch(t) {
     var ps = t.objectStore('projects');
-    var r = ps.get(ACTIVE_ID);
+    var r = ps.get(needCurrent());
     r.onsuccess = function () {
       if (r.result) {
         r.result.updatedAt = Date.now();
@@ -121,22 +131,80 @@
     };
   }
 
-  function getProject() {
-    return run(['projects'], 'readonly', function (t) {
-      return t.objectStore('projects').get(ACTIVE_ID);
-    }).then(function (r) { return r || null; });
+  /* Hapus semua foto milik satu proyek (lewat index projectId). */
+  /* Hapus semua foto proyek. `done` dipanggil setelah kursor habis, sehingga penulisan
+     baru tidak ikut terhapus oleh kursor yang masih berjalan. */
+  function deletePhotosOf(t, id, done) {
+    var photos = t.objectStore('photos');
+    var cur = photos.index('projectId').openKeyCursor(IDBKeyRange.only(id));
+    cur.onsuccess = function () {
+      var c = cur.result;
+      if (c) { photos.delete(c.primaryKey); c.continue(); }
+      else if (done) done();
+    };
   }
 
-  function saveProject(project) {
-    var rec = Object.assign({}, project, { id: ACTIVE_ID });
-    return run(['projects'], 'readwrite', function (t) {
-      t.objectStore('projects').put(rec);
+  /* Semua proyek beserta jumlah fotonya (tanpa memuat foto). */
+  /* Data versi lama (proyek tunggal) belum punya nama/tanggal: lengkapi saat dibaca. */
+  function fill(p) {
+    if (!p) return p;
+    if (!p.projectName) p.projectName = (p.pdfSettings && p.pdfSettings.title) || 'Proyek Dokumentasi';
+    if (!p.createdAt) p.createdAt = p.updatedAt || Date.now();
+    if (!p.updatedAt) p.updatedAt = p.createdAt;
+    return p;
+  }
+
+  function listProjects() {
+    var counts = {};
+    return run(['projects', 'photos'], 'readonly', function (t) {
+      var all = t.objectStore('projects').getAll();
+      all.onsuccess = function () {
+        (all.result || []).forEach(function (p) {
+          var c = t.objectStore('photos').index('projectId').count(IDBKeyRange.only(p.id));
+          c.onsuccess = function () { counts[p.id] = c.result; };
+        });
+      };
+      return all;
+    }).then(function (list) {
+      return (list || []).map(function (p) {
+        fill(p);
+        p.photoCount = counts[p.id] || 0;
+        if (p.status !== 'archived') p.status = 'active';
+        return p;
+      });
     });
   }
 
-  function getPhotos() {
+  function getProject(id) {
+    return run(['projects'], 'readonly', function (t) {
+      return t.objectStore('projects').get(id);
+    }).then(function (r) { return fill(r) || null; });
+  }
+
+  /* Simpan (atau buat) proyek. updatedAt ikut diperbarui kecuali opts.keepUpdated
+   * (mis. saat mengarsipkan atau mencatat PDF dibuat). */
+  function saveProject(project, opts) {
+    if (!project || !project.id) return Promise.reject(makeError('noproject', 'Proyek tidak valid.'));
+    var rec = Object.assign({}, project);
+    delete rec.photoCount;
+    if (!opts || !opts.keepUpdated) rec.updatedAt = Date.now();
+    return run(['projects'], 'readwrite', function (t) {
+      t.objectStore('projects').put(rec);
+    }).then(function () { return rec; });
+  }
+
+  /* Hapus proyek beserta seluruh fotonya (atomik). */
+  function deleteProject(id) {
+    return run(['projects', 'photos'], 'readwrite', function (t) {
+      deletePhotosOf(t, id);
+      t.objectStore('projects').delete(id);
+    });
+  }
+
+  function getPhotos(id) {
+    var pid = id || needCurrent();
     return run(['photos'], 'readonly', function (t) {
-      return t.objectStore('photos').index('projectId').getAll(ACTIVE_ID);
+      return t.objectStore('photos').index('projectId').getAll(pid);
     }).then(function (list) {
       return (list || []).sort(function (a, b) { return a.currentOrder - b.currentOrder; });
     });
@@ -144,9 +212,10 @@
 
   function putPhotos(list) {
     if (!list || !list.length) return Promise.resolve();
+    var pid = needCurrent();
     return run(['photos', 'projects'], 'readwrite', function (t) {
       var s = t.objectStore('photos');
-      list.forEach(function (p) { s.put(Object.assign({}, p, { projectId: ACTIVE_ID })); });
+      list.forEach(function (p) { s.put(Object.assign({}, p, { projectId: pid })); });
       touch(t);
     });
   }
@@ -155,29 +224,35 @@
 
   /* Hapus satu foto sekaligus simpan nomor urut baru foto lain (atomik). */
   function deletePhoto(id, renumbered) {
+    var pid = needCurrent();
     return run(['photos', 'projects'], 'readwrite', function (t) {
       var s = t.objectStore('photos');
       s.delete(id);
-      (renumbered || []).forEach(function (p) { s.put(Object.assign({}, p, { projectId: ACTIVE_ID })); });
+      (renumbered || []).forEach(function (p) { s.put(Object.assign({}, p, { projectId: pid })); });
       touch(t);
     });
   }
 
+  /* Hapus semua foto proyek yang sedang dibuka (proyeknya tetap ada). */
   function clearPhotos() {
+    var pid = needCurrent();
     return run(['photos', 'projects'], 'readwrite', function (t) {
-      t.objectStore('photos').clear();
+      deletePhotosOf(t, pid);
       touch(t);
     });
   }
 
-  /* Ganti seluruh proyek aktif (dipakai Restore). Atomik: gagal = tidak ada yang berubah. */
-  function replaceAll(project, photos) {
-    var rec = Object.assign({}, project, { id: ACTIVE_ID });
+  /* Tulis satu proyek beserta fotonya (dipakai Restore). Bila id sudah ada, isinya
+   * diganti. Atomik: gagal = proyek tersebut tidak berubah sama sekali. */
+  function restoreProject(project, photos) {
+    var rec = Object.assign({}, project);
+    delete rec.photoCount;
     return run(['photos', 'projects'], 'readwrite', function (t) {
-      var s = t.objectStore('photos');
-      s.clear();
       t.objectStore('projects').put(rec);
-      photos.forEach(function (p) { s.put(Object.assign({}, p, { projectId: ACTIVE_ID })); });
+      deletePhotosOf(t, rec.id, function () {
+        var s = t.objectStore('photos');
+        photos.forEach(function (p) { s.put(Object.assign({}, p, { projectId: rec.id })); });
+      });
     });
   }
 
@@ -206,17 +281,20 @@
   }
 
   global.DB = {
-    ACTIVE_ID: ACTIVE_ID,
+    LEGACY_ID: LEGACY_ID,
     open: open,
     explain: function (e) { return classify(e).userMessage; },
+    setCurrent: setCurrent,
+    listProjects: listProjects,
     getProject: getProject,
     saveProject: saveProject,
+    deleteProject: deleteProject,
     getPhotos: getPhotos,
     putPhotos: putPhotos,
     putPhoto: putPhoto,
     deletePhoto: deletePhoto,
     clearPhotos: clearPhotos,
-    replaceAll: replaceAll,
+    restoreProject: restoreProject,
     estimate: estimate,
     persist: persist,
     uid: uid

@@ -58,6 +58,10 @@
     down: '<path d="M12 5v14"/><path d="m6 13 6 6 6-6"/>',
     drag: '<circle cx="9" cy="6.5" r="1.1"/><circle cx="15" cy="6.5" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/><circle cx="9" cy="17.5" r="1.1"/><circle cx="15" cy="17.5" r="1.1"/>',
     edit: '<path d="M4.5 19.5 5 15.5 15.8 4.7a1.8 1.8 0 0 1 2.5 0l1 1a1.8 1.8 0 0 1 0 2.5L8.5 19z"/><path d="m14 6.5 3.5 3.5"/>',
+    folder: '<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2.2h7a2 2 0 0 1 2 2v8.3a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+    camera: '<path d="M4.5 8h2.6l1.4-2h7l1.4 2h2.6a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-8A1.5 1.5 0 0 1 4.5 8z"/><circle cx="12" cy="13" r="3.4"/>',
+    more: '<circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/>',
+    settings: '<circle cx="12" cy="12" r="3.3"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l1.8-1.4-1.8-3.1-2.1.8a7.6 7.6 0 0 0-2.6-1.5L14.4 3h-3.6l-.3 2.3a7.6 7.6 0 0 0-2.6 1.5l-2.1-.8-1.8 3.1 1.8 1.4a7.7 7.7 0 0 0 0 3l-1.8 1.4 1.8 3.1 2.1-.8c.8.7 1.6 1.2 2.6 1.5l.3 2.3h3.6l.3-2.3c1-.3 1.8-.8 2.6-1.5l2.1.8 1.8-3.1z"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
     share: '<path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M6 11H5.5A1.5 1.5 0 0 0 4 12.5v6A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H18"/>',
     'align-left': '<path d="M4 6.5h16"/><path d="M4 12h10"/><path d="M4 17.5h13"/>',
@@ -138,7 +142,9 @@
   /* ================= State ================= */
 
   var state = {
-    project: null,
+    project: null,       // proyek yang sedang dibuka (null = di daftar proyek)
+    projects: [],        // daftar proyek (untuk halaman Proyek)
+    pfilter: 'active',
     photos: [],
     thumbUrls: new Map(),
     busy: false,
@@ -147,9 +153,24 @@
     logoUrl: null
   };
 
-  function defaultProject() {
+  var OPEN_KEY = 'dp-open';
+  function rememberOpen(id) {
+    try { if (id) localStorage.setItem(OPEN_KEY, id); else localStorage.removeItem(OPEN_KEY); } catch (e) { /* abaikan */ }
+  }
+  function recallOpen() {
+    try { return localStorage.getItem(OPEN_KEY) || null; } catch (e) { return null; }
+  }
+
+  /* Proyek baru: pengaturan PDF dan logo diwarisi dari proyek terakhir dipakai (bila ada),
+   * karena proyek berikutnya biasanya memakai kop yang sama. Foto tidak pernah diwarisi. */
+  function newProjectRecord(name, base) {
     var now = Date.now();
-    return { id: DB.ACTIVE_ID, projectName: 'Proyek Aktif', createdAt: now, updatedAt: now, pdfSettings: PDF.normalizeSettings({}), logo: null };
+    return {
+      id: DB.uid(), projectName: name, createdAt: now, updatedAt: now, status: 'active', archivedAt: null,
+      pdfGeneratedAt: null, pdfPages: null, pdfPhotoCount: null,
+      pdfSettings: PDF.normalizeSettings(base ? base.pdfSettings : {}),
+      logo: base && base.logo && base.logo.blob ? base.logo : null
+    };
   }
 
   function thumbUrl(p) {
@@ -211,8 +232,9 @@
 
   /* ================= Routing ================= */
 
-  var ROUTES = { '': 'dashboard', upload: 'upload', manage: 'manage', settings: 'settings', backup: 'backup', print: 'print' };
-  var VIEWS = ['dashboard', 'upload', 'manage', 'settings', 'backup'];
+  var ROUTES = { '': 'projects', project: 'dashboard', upload: 'upload', manage: 'manage', settings: 'settings', backup: 'backup', app: 'app', print: 'print' };
+  var VIEWS = ['projects', 'dashboard', 'upload', 'manage', 'settings', 'backup', 'app'];
+  var PROJECT_ROUTES = { project: 1, upload: 1, manage: 1, settings: 1, print: 1 };
   var shown = null;
   var navigated = false;
   var printToken = 0;
@@ -224,8 +246,21 @@
   }
 
   function goBack() {
+    if (shown === 'project' || !PROJECT_ROUTES[shown]) { location.hash = '#/'; return; }
     if (navigated) history.back();
-    else location.hash = '#/';
+    else location.hash = '#/project';
+  }
+
+  /* Tutup proyek yang terbuka: tidak ada data proyek tersisa di memori. */
+  function closeProjectState() {
+    if (state.logoUrl) { URL.revokeObjectURL(state.logoUrl); state.logoUrl = null; }
+    dropAllThumbs();
+    state.project = null;
+    state.photos = [];
+    state.autoPrint = false;
+    settingsDirty = false;
+    DB.setCurrent(null);
+    rememberOpen(null);
   }
 
   function route() {
@@ -235,9 +270,10 @@
     if (prev === 'settings' && r !== 'settings') leaveJobs.push(flushSettings());
     if (prev === 'print' && r !== 'print') { printToken++; teardownPrint(); }
 
+    if (PROJECT_ROUTES[r] && !state.project) { location.replace('#/'); return; }
     if (r === 'print' && !state.photos.length) {
       toast('Belum ada foto untuk dibuat PDF.', 'error');
-      location.replace('#/');
+      location.replace('#/project');
       return;
     }
 
@@ -248,11 +284,16 @@
     VIEWS.forEach(function (v) { $('#view-' + v).hidden = (v !== viewName); });
     $('#view-print').hidden = (r !== 'print');
     document.body.classList.toggle('mode-print', r === 'print');
+    document.body.classList.toggle('ctx-project', !!PROJECT_ROUTES[r]);
+    document.body.classList.toggle('ctx-global', !PROJECT_ROUTES[r]);
 
     if (r !== 'print') {
-      var view = $('#view-' + ROUTES[r]);
+      var view = $('#view-' + viewName);
       $('#appbar-title').textContent = view.getAttribute('data-title') || 'Dokumentasi Pengiriman';
-      $('#btn-back').hidden = (r === '');
+      var sub = $('#appbar-sub');
+      sub.hidden = !(PROJECT_ROUTES[r] && state.project);
+      sub.textContent = state.project ? state.project.projectName : '';
+      $('#btn-back').hidden = (r === '' || r === 'backup' || r === 'app');
       $('#appbar').hidden = (r === '');
       document.title = originalTitle;
     }
@@ -263,7 +304,11 @@
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
 
-    Promise.all(leaveJobs).then(function () { refreshAll(); });
+    Promise.all(leaveJobs).then(function () {
+      // Keluar dari ruang kerja ke halaman global: proyek ditutup setelah perubahan tersimpan.
+      if (!PROJECT_ROUTES[r] && state.project && shown === r) closeProjectState();
+      refreshAll();
+    });
 
     if (r === 'print') showPrint();
     window.scrollTo(0, 0);
@@ -271,26 +316,64 @@
 
   /* ================= Render umum ================= */
 
+  function setText(el, txt) {
+    var t = el.lastChild;
+    if (t && t.nodeType === 3) t.nodeValue = txt; else el.appendChild(document.createTextNode(txt));
+  }
+
+  function fmtDate(ms) { return Photo.formatTimestamp(ms).split(' | ')[0]; }
+  function fmtDateTime(ms) {
+    var parts = Photo.formatTimestamp(ms).split(' | ');
+    return parts[0] + ' · ' + (parts[1] || '').slice(0, 5);
+  }
+
+  /* Status PDF proyek: belum dibuat / sudah dibuat / perlu diperbarui (isi berubah setelah PDF dibuat). */
+  function pdfStatus(rec) {
+    if (!rec.pdfGeneratedAt) return { cls: 'none', label: 'PDF Belum Dibuat', detail: 'PDF belum pernah dibuat.' };
+    if ((rec.updatedAt || 0) > rec.pdfGeneratedAt) {
+      return { cls: 'warn', label: 'PDF Perlu Diperbarui', detail: 'Ada perubahan setelah PDF terakhir dibuat (' + fmtDateTime(rec.pdfGeneratedAt) + '). Generate ulang.' };
+    }
+    return { cls: 'ok', label: 'PDF Sudah Dibuat', detail: 'PDF terakhir dibuat ' + fmtDateTime(rec.pdfGeneratedAt) + '.' };
+  }
+
   function refreshAll() {
+    if (shown === '') { renderProjects(); return; }
+    if (shown === 'backup') refreshBackupView();
+    if (shown === 'app') refreshStorage();
+    if (!state.project) return;
+
     var n = state.photos.length;
     var s = state.project.pdfSettings;
 
-    // Dashboard
+    // Ruang kerja
     $('#dash-count').textContent = String(n);
     $('#dash-summary').textContent = n
       ? 'Akan menjadi ' + PDF.estimatePages(n, s.perPage) + ' halaman A4 (' + s.perPage + ' foto per halaman).'
-      : 'Belum ada foto. Mulai dengan Upload Foto.';
+      : 'Belum ada foto. Mulai dengan Upload Foto atau Ambil Foto.';
     ['#btn-generate', '#btn-generate-2', '#btn-generate-3'].forEach(function (id) { $(id).disabled = n === 0; });
     var badge = $('#nav-count');
     badge.hidden = n === 0;
     badge.textContent = n > 99 ? '99+' : String(n);
     renderDashThumbs();
+    renderWorkspaceHead();
 
-    if (shown === '') refreshStorage();
     if (shown === 'manage') renderManage();
     if (shown === 'settings') refreshSettingsView();
-    if (shown === 'backup') refreshBackupView();
     if (shown === 'upload') $('#btn-to-manage').hidden = n === 0;
+  }
+
+  function renderWorkspaceHead() {
+    var p = state.project;
+    if (!p) return;
+    $('#ws-name').textContent = p.projectName;
+    $('#ws-dates').textContent = 'Dibuat ' + fmtDate(p.createdAt) + ' · Diperbarui ' + fmtDateTime(p.updatedAt);
+    var st = pdfStatus(p);
+    var chip = $('#ws-pdf-status');
+    chip.className = 'chip-status ' + st.cls;
+    chip.textContent = st.label;
+    chip.title = st.detail;
+    $('#ws-archived').hidden = p.status !== 'archived';
+    if (PROJECT_ROUTES[shown]) $('#appbar-sub').textContent = p.projectName;
   }
 
   function renderDashThumbs() {
@@ -307,16 +390,195 @@
 
   function refreshStorage() {
     DB.estimate().then(function (e) {
-      var box = $('#dash-storage');
-      if (!e || !e.quota) { box.textContent = ''; return; }
-      box.textContent = 'Penyimpanan perangkat terpakai ' + formatBytes(e.usage) + ' dari ±' + formatBytes(e.quota) + ' yang tersedia untuk aplikasi ini.';
+      ['#dash-storage', '#proj-storage'].forEach(function (sel) {
+        var box = $(sel);
+        box.classList.remove('low');
+        if (!e || !e.quota) { box.textContent = ''; return; }
+        var msg = 'Penyimpanan perangkat terpakai ' + formatBytes(e.usage) + ' dari ±' + formatBytes(e.quota) + ' yang tersedia untuk aplikasi ini.';
+        if (e.usage / e.quota > 0.8) {
+          msg += ' Hampir penuh: simpan Backup, lalu hapus foto atau proyek yang tidak diperlukan.';
+          box.classList.add('low');
+        }
+        box.textContent = msg;
+      });
     });
+  }
+
+  /* ================= Proyek ================= */
+
+  var projectsToken = 0;
+
+  function renderProjects() {
+    var token = ++projectsToken;
+    return DB.listProjects().then(function (list) {
+      if (token !== projectsToken || shown !== '') return;
+      state.projects = list;
+      var active = list.filter(function (r) { return r.status !== 'archived'; });
+      var arch = list.filter(function (r) { return r.status === 'archived'; });
+      setText($('#pf-active'), 'Aktif (' + active.length + ')');
+      setText($('#pf-archived'), 'Arsip (' + arch.length + ')');
+      $$('input[name="pfilter"]').forEach(function (r) { r.checked = r.value === state.pfilter; });
+      var shownList = (state.pfilter === 'archived' ? arch : active).sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+      var box = $('#project-list');
+      box.textContent = '';
+      shownList.forEach(function (rec) { box.appendChild(projectCard(rec)); });
+      var empty = shownList.length === 0;
+      $('#projects-empty').hidden = !empty;
+      if (empty) {
+        var isArch = state.pfilter === 'archived';
+        $('#projects-empty-title').textContent = isArch ? 'Arsip kosong' : (list.length ? 'Tidak ada proyek aktif' : 'Belum ada proyek');
+        $('#projects-empty-text').textContent = isArch
+          ? 'Proyek yang sudah selesai bisa dipindahkan ke sini lewat menu ⋮ pada kartu proyek.'
+          : 'Buat proyek untuk mulai mengumpulkan foto bukti pengiriman. Setiap proyek menghasilkan satu PDF.';
+      }
+      refreshStorage();
+    }).catch(function (e) { showError('Daftar proyek gagal dimuat.', e); });
+  }
+
+  function projectCard(rec) {
+    var st = pdfStatus(rec);
+    var arch = rec.status === 'archived';
+    return h('article', { class: 'proj-card' + (arch ? ' archived' : ''), 'data-id': rec.id },
+      h('button', { class: 'proj-main', type: 'button', 'aria-label': 'Buka proyek ' + rec.projectName, onclick: function () { openProject(rec.id); } },
+        h('span', { class: 'proj-ico' }, iconSvg(arch ? 'archive' : 'folder')),
+        h('span', { class: 'proj-info' },
+          h('span', { class: 'proj-name', text: rec.projectName }),
+          h('span', { class: 'proj-meta' },
+            h('span', { class: 'chip-status count' }, iconSvg('image'), rec.photoCount + ' foto'),
+            h('span', { class: 'chip-status ' + st.cls, title: st.detail }, iconSvg('file'), st.label)),
+          h('span', { class: 'proj-dates' }, 'Dibuat: ' + fmtDate(rec.createdAt), h('br'), 'Diperbarui: ' + fmtDateTime(rec.updatedAt)))),
+      h('button', { class: 'icon-btn proj-menu', type: 'button', 'aria-label': 'Menu proyek ' + rec.projectName, onclick: function () { openProjectMenu(rec, 'list'); } }, iconSvg('more')));
+  }
+
+  /* Buka ruang kerja sebuah proyek: foto yang dimuat hanya milik proyek ini. */
+  function openProject(id) {
+    return DB.getProject(id).then(function (rec) {
+      if (!rec) { toast('Proyek tidak ditemukan.', 'error'); return renderProjects(); }
+      return loadProjectState(rec).then(function () {
+        location.hash = '#/project';
+      });
+    }).catch(function (e) { showError('Proyek gagal dibuka.', e); });
+  }
+
+  function loadProjectState(rec) {
+    rec.pdfSettings = PDF.normalizeSettings(rec.pdfSettings);
+    if (!rec.logo || !rec.logo.blob) rec.logo = null;
+    if (rec.status !== 'archived') rec.status = 'active';
+    DB.setCurrent(rec.id);
+    state.project = rec;
+    settingsDirty = false;
+    $('#upload-result').hidden = true;
+    return reloadFromDb().then(function () {
+      rememberOpen(rec.id);
+      writeSettingsForm(rec.pdfSettings);
+    });
+  }
+
+  /* --- dialog buat / ubah nama --- */
+  var projectDlg = { mode: 'create', id: null, from: 'list' };
+
+  function openProjectDialog(mode, rec, from) {
+    projectDlg = { mode: mode, id: rec ? rec.id : null, from: from || 'list' };
+    $('#project-dlg-title').textContent = mode === 'create' ? 'Buat Proyek' : 'Edit Nama Proyek';
+    $('#project-dlg-note').hidden = mode !== 'create';
+    $('#project-name').value = rec ? rec.projectName : '';
+    $('#dlg-project').showModal();
+    setTimeout(function () { $('#project-name').focus(); $('#project-name').select(); }, 30);
+  }
+
+  function saveProjectDialog() {
+    var name = $('#project-name').value.replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!name) { toast('Isi nama proyek lebih dulu.', 'error'); $('#project-name').focus(); return Promise.resolve(); }
+    var d = projectDlg;
+    $('#dlg-project').close();
+    if (d.mode === 'create') {
+      var base = state.projects.slice().sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); })[0] || null;
+      var rec = newProjectRecord(name, base);
+      return DB.saveProject(rec, { keepUpdated: true }).then(function () {
+        toast('Proyek "' + name + '" dibuat.', 'ok');
+        return openProject(rec.id);
+      }).catch(function (e) { showError('Proyek gagal dibuat.', e); });
+    }
+    return withProjectRecord(d, function (rec) { rec.projectName = name; return rec; }, false).then(function () {
+      toast('Nama proyek diperbarui.', 'ok');
+    });
+  }
+
+  /* Ubah satu proyek (di daftar atau yang sedang terbuka) lalu simpan. */
+  function withProjectRecord(d, mutate, keepUpdated) {
+    var open = state.project && state.project.id === d.id;
+    var rec = open ? state.project : state.projects.filter(function (r) { return r.id === d.id; })[0];
+    if (!rec) return Promise.resolve();
+    var done = open ? flushSettings() : Promise.resolve();
+    return done.then(function () {
+      mutate(rec);
+      return DB.saveProject(rec, { keepUpdated: keepUpdated });
+    }).then(function (saved) {
+      rec.updatedAt = saved.updatedAt;
+      if (open) renderWorkspaceHead();
+      else if (shown === '') return renderProjects();
+    }).catch(function (e) { showError('Perubahan proyek gagal disimpan.', e); });
+  }
+
+  /* --- menu titik tiga --- */
+  var menuTarget = null;
+
+  function setMenuBtn(sel, icon, label) {
+    var b = $(sel);
+    b.textContent = '';
+    b.appendChild(iconSvg(icon));
+    b.appendChild(document.createTextNode(label));
+  }
+
+  function openProjectMenu(rec, from) {
+    menuTarget = { id: rec.id, name: rec.projectName, from: from, archived: rec.status === 'archived', count: rec.photoCount != null ? rec.photoCount : state.photos.length };
+    $('#menu-title').textContent = rec.projectName;
+    if (menuTarget.archived) setMenuBtn('#menu-archive', 'restore', 'Aktifkan Kembali');
+    else setMenuBtn('#menu-archive', 'archive', 'Arsipkan');
+    $('#dlg-menu').showModal();
+  }
+
+  function archiveProject(t) {
+    var to = t.archived ? 'active' : 'archived';
+    return withProjectRecord(t, function (rec) {
+      rec.status = to;
+      rec.archivedAt = to === 'archived' ? Date.now() : null;
+    }, true).then(function () {
+      if (to === 'archived') {
+        toast('Proyek diarsipkan. Foto dan PDF tetap tersimpan di tab Arsip.', 'ok');
+        if (t.from === 'workspace') location.hash = '#/';
+      } else {
+        toast('Proyek diaktifkan kembali.', 'ok');
+      }
+    });
+  }
+
+  function deleteProjectFlow(t) {
+    return confirmDialog({
+      title: 'Hapus proyek permanen?',
+      paragraphs: [
+        'Proyek "' + t.name + '" beserta ' + t.count + ' foto, keterangan, dan pengaturannya akan dihapus PERMANEN dari perangkat ini.',
+        'Tindakan ini tidak bisa dibatalkan. Simpan Backup lebih dulu bila Anda mungkin membutuhkannya lagi.'
+      ],
+      yes: 'Hapus permanen', danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      var wasOpen = state.project && state.project.id === t.id;
+      var go = wasOpen ? flushSettings().then(function () { closeProjectState(); }) : Promise.resolve();
+      return go.then(function () { return DB.deleteProject(t.id); }).then(function () {
+        toast('Proyek dihapus.');
+        if (wasOpen) location.hash = '#/';
+        else return renderProjects();
+      });
+    }).catch(function (e) { showError('Proyek gagal dihapus.', e); });
   }
 
   /* ================= Upload ================= */
 
   function setUploadBusy(on) {
     $('#btn-pick').disabled = on;
+    $('#btn-camera').disabled = on;
+    $('#btn-camera-home').disabled = on;
     $('#btn-to-manage').classList.toggle('disabled', on);
   }
 
@@ -328,7 +590,7 @@
   }
 
   function importFiles(fileList) {
-    if (state.busy) return Promise.resolve();
+    if (state.busy || !state.project) return Promise.resolve();
     var files = Array.prototype.slice.call(fileList);
     if (!files.length) return Promise.resolve();
 
@@ -354,7 +616,7 @@
         return Photo.processFile(f).then(function (data) {
           var order = state.photos.length;
           var rec = Object.assign({
-            id: DB.uid(), projectId: DB.ACTIVE_ID,
+            id: DB.uid(), projectId: state.project.id,
             originalOrder: order, currentOrder: order, createdAt: Date.now()
           }, data);
           return DB.putPhoto(rec).then(function () {
@@ -534,7 +796,7 @@
     confirmDialog({
       title: 'Hapus semua foto?',
       paragraphs: [
-        n + ' foto akan dihapus dari proyek aktif. Tindakan ini tidak bisa dibatalkan.',
+        n + ' foto akan dihapus dari proyek ini. Tindakan ini tidak bisa dibatalkan.',
         'Simpan backup lebih dulu bila Anda mungkin membutuhkannya lagi.'
       ],
       yes: 'Hapus semua', danger: true
@@ -992,9 +1254,9 @@
     clearTimeout(saveTimer);
     if (!settingsDirty) return Promise.resolve();
     settingsDirty = false;
-    state.project.projectName = state.project.pdfSettings.title || 'Proyek Aktif';
-    state.project.updatedAt = Date.now();
-    return DB.saveProject(state.project).catch(function (e) {
+    return DB.saveProject(state.project).then(function (saved) {
+      state.project.updatedAt = saved.updatedAt;
+    }).catch(function (e) {
       settingsDirty = true;
       showError('Pengaturan gagal disimpan.', e);
     });
@@ -1024,7 +1286,7 @@
   }
 
   function pdfTitle() {
-    var t = (state.project.pdfSettings.title || 'Dokumentasi Pengiriman').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Dokumentasi Pengiriman';
+    var t = (state.project.projectName || state.project.pdfSettings.title || 'Dokumentasi Pengiriman').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Dokumentasi Pengiriman';
     var d = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
     return t + ' ' + d;
   }
@@ -1044,7 +1306,19 @@
     $('#print-busy').hidden = true;
     $('#print-info').textContent = '';
     $('#btn-print-now').disabled = true;
+    state.printInfo = null;
     document.title = originalTitle;
+  }
+
+  /* Dicatat saat dialog cetak/simpan PDF ditutup. Browser tidak memberi tahu apakah PDF
+   * benar-benar disimpan atau dibatalkan, jadi ini berarti "PDF sudah dibuat/dicetak". */
+  function markPdfGenerated() {
+    var p = state.project;
+    if (!p || !state.printInfo) return;
+    p.pdfGeneratedAt = Date.now();
+    p.pdfPages = state.printInfo.pages;
+    p.pdfPhotoCount = state.printInfo.count;
+    DB.saveProject(p, { keepUpdated: true }).then(function () { renderWorkspaceHead(); }).catch(function () { /* abaikan */ });
   }
 
   function doPrint() {
@@ -1081,6 +1355,7 @@
       return PDF.settle($('#print-root')).then(function (decodeFailed) {
         if (token !== printToken) return;
         var failed = images.failed + decodeFailed;
+        state.printInfo = { pages: info.pages, count: photos.length };
         $('#print-info').textContent = info.pages + ' halaman · A4 Portrait';
         if (info.clipped) toast(info.clipped + ' keterangan terlalu panjang untuk ukuran kotak dan dipotong dengan "…". Kurangi foto per halaman atau persingkat teksnya.', 'error');
         $('#btn-print-now').disabled = false;
@@ -1100,11 +1375,14 @@
   /* ================= Backup & Restore ================= */
 
   function refreshBackupView() {
-    var total = state.photos.reduce(function (a, p) { return a + (p.imageBlob ? p.imageBlob.size : 0); }, 0);
-    $('#backup-size').textContent = state.photos.length
-      ? state.photos.length + ' foto, ±' + formatBytes(total) + ' data foto.'
-      : 'Belum ada foto untuk dibackup.';
-    $('#btn-backup-zip').disabled = $('#btn-backup-json').disabled = state.photos.length === 0;
+    DB.listProjects().then(function (list) {
+      if (shown !== 'backup') return;
+      var photos = list.reduce(function (a, r) { return a + r.photoCount; }, 0);
+      $('#backup-size').textContent = list.length
+        ? list.length + ' proyek · ' + photos + ' foto akan ikut dibackup (proyek aktif dan arsip).'
+        : 'Belum ada proyek untuk dibackup.';
+      if (!state.busy) $('#btn-backup-zip').disabled = $('#btn-backup-json').disabled = list.length === 0;
+    });
   }
 
   function backupBusy(on, label) {
@@ -1112,22 +1390,39 @@
     ['#btn-backup-zip', '#btn-backup-json', '#btn-restore'].forEach(function (id) { $(id).disabled = on; });
     $('#backup-progress').hidden = !on;
     if (on) { setBar('#backup-bar', 0, 1); $('#backup-status').textContent = label || ''; }
-    else refreshBackupView();
+    else { $('#btn-restore').disabled = false; refreshBackupView(); }
   }
 
+  var JSON_BACKUP_LIMIT = 150 * 1024 * 1024;
+
   function runBackup(kind) {
-    if (state.busy || !state.photos.length) return;
+    if (state.busy) return;
     backupBusy(true, 'Menyiapkan backup…');
     var progress = function (d, t) {
       setBar('#backup-bar', d, t);
       $('#backup-status').textContent = 'Memproses foto ' + d + ' dari ' + t + '…';
     };
-    flushSettings().then(function () {
+    var items = [];
+    DB.listProjects().then(function (list) {
+      list.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+      var chain = Promise.resolve();
+      list.forEach(function (rec) {
+        chain = chain.then(function () {
+          return DB.getPhotos(rec.id).then(function (photos) { items.push({ project: rec, photos: photos }); });
+        });
+      });
+      return chain;
+    }).then(function () {
+      var total = 0;
+      items.forEach(function (it) { it.photos.forEach(function (p) { total += p.imageBlob ? p.imageBlob.size : 0; }); });
+      if (kind === 'json' && total > JSON_BACKUP_LIMIT) {
+        throw { userMessage: 'Data terlalu besar (' + formatBytes(total) + ') untuk backup JSON. Gunakan backup ZIP.' };
+      }
       var fn = kind === 'zip' ? Backup.exportZip : Backup.exportJson;
-      return fn(state.project, state.photos, progress);
+      return fn(items, progress);
     }).then(function (out) {
       Backup.download(out.blob, out.filename);
-      toast('Backup dibuat: ' + out.filename + ' (' + formatBytes(out.blob.size) + ')', 'ok', 6000);
+      toast('Backup ' + items.length + ' proyek dibuat: ' + out.filename + ' (' + formatBytes(out.blob.size) + ')', 'ok', 6000);
     }).catch(function (e) {
       showError('Backup gagal dibuat.', e);
     }).then(function () { backupBusy(false); });
@@ -1136,52 +1431,67 @@
   function runRestore(file) {
     if (state.busy || !file) return;
     backupBusy(true, 'Memeriksa file backup…');
-    var staged = null;
-    Backup.parse(file, function (d, t) {
-      setBar('#backup-bar', d, t);
-      $('#backup-status').textContent = 'Memeriksa foto ' + d + ' dari ' + t + '…';
-    }).then(function (s) {
-      staged = s;
+    var sc = null;
+    var existing = {};
+    Promise.all([Backup.scan(file), DB.listProjects()]).then(function (res) {
+      sc = res[0];
+      res[1].forEach(function (r) { existing[r.id] = r; });
       $('#backup-progress').hidden = true;
-      var paras = [
-        'File ' + s.source + ' berisi ' + s.photos.length + ' foto yang valid' + (s.totalInFile !== s.photos.length ? ' dari ' + s.totalInFile + '.' : '.'),
-        'Judul: "' + (s.project.pdfSettings.title || '—') + '". Urutan, timestamp, dan pengaturan PDF akan dipulihkan.'
-      ];
-      if (s.skipped.length) {
-        paras.push(s.skipped.length + ' foto dilewati: ' + s.skipped.slice(0, 3).map(function (x) { return x.name + ' (' + x.reason + ')'; }).join('; ') + (s.skipped.length > 3 ? '; …' : ''));
-      }
-      if (s.logo) paras.push('Logo perusahaan juga akan dipulihkan.');
-      if (s.logoSkipped) paras.push('Logo dilewati: ' + s.logoSkipped);
-      if (state.photos.length) paras.push('Proyek aktif saat ini (' + state.photos.length + ' foto) akan DIGANTI sepenuhnya.');
-      return confirmDialog({ title: 'Pulihkan dari backup?', paragraphs: paras, yes: 'Pulihkan', danger: state.photos.length > 0 });
+      var overwrite = 0;
+      var paras = ['File ' + (sc.kind === 'zip' ? 'ZIP' : 'JSON') + ' berisi ' + sc.items.length + ' proyek:'];
+      sc.items.forEach(function (it) {
+        var clash = it.id && existing[it.id];
+        if (clash) overwrite++;
+        paras.push('• ' + it.name + ' (' + it.photoCount + ' foto' + (it.status === 'archived' ? ', arsip' : '') + ') — ' +
+          (clash ? 'MENGGANTI proyek "' + clash.projectName + '" yang sudah ada' : 'proyek baru'));
+      });
+      paras.push(overwrite
+        ? overwrite + ' proyek yang sudah ada akan diganti isinya dengan versi backup. Proyek lain tidak disentuh.'
+        : 'Proyek ditambahkan ke daftar. Proyek yang sudah ada tidak diubah.');
+      return confirmDialog({ title: 'Pulihkan dari backup?', paragraphs: paras, yes: 'Pulihkan', danger: overwrite > 0 });
     }).then(function (ok) {
       if (!ok) { toast('Restore dibatalkan. Data tidak diubah.'); return; }
-      var now = Date.now();
-      var project = {
-        id: DB.ACTIVE_ID,
-        projectName: staged.project.projectName,
-        createdAt: staged.project.createdAt,
-        updatedAt: now,
-        pdfSettings: staged.project.pdfSettings,
-        logo: staged.logo || null
-      };
-      var records = staged.photos.map(function (p, i) {
-        return Object.assign({}, p, { id: DB.uid(), projectId: DB.ACTIVE_ID, currentOrder: i, createdAt: p.createdAt || now });
+      backupBusy(true, 'Memulihkan…');
+      var report = { projects: 0, photos: 0, skipped: 0, failed: [] };
+      var chain = Promise.resolve();
+      sc.items.forEach(function (it, i) {
+        chain = chain.then(function () {
+          return Backup.loadProject(sc, i, function (d, t) {
+            setBar('#backup-bar', d, t);
+            $('#backup-status').textContent = it.name + ': memeriksa foto ' + d + ' dari ' + t + '…';
+          }).then(function (st) {
+            var now = Date.now();
+            var id = st.project.id || DB.uid();
+            var rec = {
+              id: id, projectName: st.project.projectName, createdAt: st.project.createdAt, updatedAt: st.project.updatedAt || now,
+              status: st.project.status, archivedAt: st.project.archivedAt,
+              pdfGeneratedAt: st.project.pdfGeneratedAt, pdfPages: st.project.pdfPages, pdfPhotoCount: st.project.pdfPhotoCount,
+              pdfSettings: st.project.pdfSettings, logo: st.logo || null
+            };
+            var records = st.photos.map(function (p, k) {
+              return Object.assign({}, p, { id: DB.uid(), projectId: id, currentOrder: k, createdAt: p.createdAt || now });
+            });
+            return DB.restoreProject(rec, records).then(function () {
+              report.projects++; report.photos += records.length; report.skipped += st.skipped.length;
+            });
+          }).catch(function (e) {
+            report.failed.push(it.name + ': ' + ((e && e.userMessage) || 'gagal dipulihkan'));
+          });
+        });
       });
-      return DB.replaceAll(project, records).then(function () {
-        dropAllThumbs();
-        state.project = project;
-        state.photos = records;
-        settingsDirty = false;
-        writeSettingsForm(state.project.pdfSettings);
-        $('#upload-result').hidden = true;
-        toast('Restore berhasil: ' + records.length + ' foto dipulihkan.', 'ok', 6000);
+      return chain.then(function () {
+        if (report.failed.length) {
+          showError('Sebagian proyek gagal dipulihkan.', { userMessage: report.failed.join(' | ') });
+        }
+        if (report.projects) {
+          toast('Restore berhasil: ' + report.projects + ' proyek, ' + report.photos + ' foto dipulihkan.' +
+            (report.skipped ? ' ' + report.skipped + ' foto rusak dilewati.' : ''), 'ok', 6000);
+        }
       });
     }).catch(function (e) {
       showError('Restore gagal.', e);
     }).then(function () {
       backupBusy(false);
-      refreshAll();
     });
   }
 
@@ -1190,6 +1500,32 @@
   function bindEvents() {
     $('#btn-back').addEventListener('click', goBack);
     $('#btn-print-back').addEventListener('click', goBack);
+
+    // Proyek
+    $('#btn-new-project').addEventListener('click', function () { openProjectDialog('create'); });
+    $$('input[name="pfilter"]').forEach(function (r) {
+      r.addEventListener('change', function () { state.pfilter = r.value; renderProjects(); });
+    });
+    $('#project-form').addEventListener('submit', function (ev) { ev.preventDefault(); saveProjectDialog(); });
+    $('#project-cancel').addEventListener('click', function () { $('#dlg-project').close(); });
+    $('#btn-ws-menu').addEventListener('click', function () { if (state.project) openProjectMenu(Object.assign({}, state.project, { photoCount: state.photos.length }), 'workspace'); });
+    $('#menu-close').addEventListener('click', function () { $('#dlg-menu').close(); });
+    $('#menu-rename').addEventListener('click', function () {
+      var t = menuTarget; $('#dlg-menu').close();
+      if (t) openProjectDialog('rename', { id: t.id, projectName: t.name }, t.from);
+    });
+    $('#menu-archive').addEventListener('click', function () {
+      var t = menuTarget; $('#dlg-menu').close();
+      if (t) archiveProject(t);
+    });
+    $('#menu-delete').addEventListener('click', function () {
+      var t = menuTarget; $('#dlg-menu').close();
+      if (t) deleteProjectFlow(t);
+    });
+    $('#btn-unarchive').addEventListener('click', function () {
+      if (state.project) archiveProject({ id: state.project.id, name: state.project.projectName, archived: true, from: 'workspace' });
+    });
+    window.addEventListener('afterprint', function () { if (shown === 'print') markPdfGenerated(); });
     $('#btn-print-now').addEventListener('click', doPrint);
     ['#btn-generate', '#btn-generate-2', '#btn-generate-3'].forEach(function (id) {
       $(id).addEventListener('click', generate);
@@ -1201,6 +1537,15 @@
     input.addEventListener('change', function () {
       var files = Array.prototype.slice.call(input.files || []);
       input.value = '';
+      importFiles(files);
+    });
+    var cam = $('#camera-input');
+    $('#btn-camera').addEventListener('click', function () { if (!state.busy) cam.click(); });
+    $('#btn-camera-home').addEventListener('click', function () { if (!state.busy) cam.click(); });
+    cam.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(cam.files || []);
+      cam.value = '';
+      if (shown !== 'upload') location.hash = '#/upload';
       importFiles(files);
     });
     $('#btn-to-manage').addEventListener('click', function (ev) {
@@ -1424,19 +1769,13 @@
 
     return DB.open().then(function () {
       splashStep(40, 'Membuka penyimpanan…');
-      return DB.getProject();
-    }).then(function (p) {
-      if (p) return p;
-      var np = defaultProject();
-      return DB.saveProject(np).then(function () { return np; });
-    }).then(function (p) {
-      p.pdfSettings = PDF.normalizeSettings(p.pdfSettings);
-      if (!p.logo || !p.logo.blob) p.logo = null;
-      state.project = p;
-      splashStep(65, 'Memuat pengaturan…');
-      return reloadFromDb();
+      var id = recallOpen();
+      return id ? DB.getProject(id) : null;
+    }).then(function (rec) {
+      splashStep(65, 'Memuat proyek…');
+      if (!rec) { rememberOpen(null); return null; }
+      return loadProjectState(rec);
     }).then(function () {
-      writeSettingsForm(state.project.pdfSettings);
       splashStep(90, 'Menyiapkan tampilan…');
       DB.persist();
       route();

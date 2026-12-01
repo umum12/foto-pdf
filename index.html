@@ -31,39 +31,82 @@
 <div id="app">
   <header class="appbar" id="appbar" hidden>
     <button id="btn-back" class="icon-btn" type="button" aria-label="Kembali" data-icon="back" hidden></button>
-    <h1 id="appbar-title">Dokumentasi Pengiriman</h1>
+    <div class="appbar-text">
+      <h1 id="appbar-title">Dokumentasi Pengiriman</h1>
+      <span id="appbar-sub" class="appbar-sub" hidden></span>
+    </div>
   </header>
 
   <main id="main">
 
-    <!-- Dashboard -->
-    <section id="view-dashboard" class="view" data-title="Dokumentasi Pengiriman">
+    <!-- Daftar proyek (halaman utama) -->
+    <section id="view-projects" class="view" data-title="Proyek">
       <div class="brand">
         <span class="brand-mark" data-icon="image" aria-hidden="true"></span>
         <div>
           <h2 class="brand-name">Dokumentasi Pengiriman</h2>
-          <p class="brand-sub">Foto bukti kirim jadi PDF A4 siap cetak</p>
+          <p class="brand-sub">Satu proyek = satu PDF</p>
+        </div>
+      </div>
+
+      <div class="segmented two" role="radiogroup" aria-label="Filter proyek">
+        <label class="seg"><input type="radio" name="pfilter" value="active" checked><span id="pf-active" data-icon="folder">Aktif</span></label>
+        <label class="seg"><input type="radio" name="pfilter" value="archived"><span id="pf-archived" data-icon="archive">Arsip</span></label>
+      </div>
+
+      <div id="project-list" class="project-list"></div>
+      <div id="projects-empty" class="card empty" hidden>
+        <span class="dz-icon" data-icon="folder" aria-hidden="true"></span>
+        <h2 id="projects-empty-title">Belum ada proyek</h2>
+        <p id="projects-empty-text" class="muted">Buat proyek untuk mulai mengumpulkan foto bukti pengiriman. Setiap proyek menghasilkan satu PDF.</p>
+      </div>
+      <p id="proj-storage" class="muted small storage-line"></p>
+      <p class="privacy"><span data-icon="shield" aria-hidden="true"></span><span>Semua foto diproses dan disimpan di perangkat ini. Tidak ada yang dikirim ke server.</span></p>
+
+      <div class="bottom-bar">
+        <button id="btn-new-project" class="btn filled" type="button" data-icon="plus">Buat Proyek</button>
+      </div>
+    </section>
+
+    <!-- Ruang kerja proyek: ringkasan -->
+    <section id="view-dashboard" class="view" data-title="Ruang Kerja" hidden>
+      <div class="ws-head card">
+        <div class="ws-title">
+          <span class="ws-icon" data-icon="folder" aria-hidden="true"></span>
+          <div class="ws-name-box">
+            <h2 id="ws-name" class="ws-name">Proyek</h2>
+            <p id="ws-dates" class="small muted"></p>
+          </div>
+          <button id="btn-ws-menu" class="icon-btn" type="button" aria-label="Menu proyek" data-icon="more"></button>
+        </div>
+        <div class="ws-chips">
+          <span id="ws-pdf-status" class="chip-status none">PDF Belum Dibuat</span>
+        </div>
+        <div id="ws-archived" class="banner" hidden>
+          <span data-icon="archive" aria-hidden="true"></span>
+          <span>Proyek ini ada di Arsip. Foto dan datanya tetap tersimpan.</span>
+          <button id="btn-unarchive" class="btn tonal sm" type="button" data-icon="restore">Aktifkan kembali</button>
         </div>
       </div>
 
       <div class="hero">
         <div class="hero-top">
           <span id="dash-count" class="hero-count">0</span>
-          <span class="hero-label">foto di proyek aktif</span>
+          <span class="hero-label">foto di proyek ini</span>
         </div>
         <div id="dash-thumbs" class="hero-thumbs" hidden></div>
         <p id="dash-summary" class="hero-sub">Belum ada foto. Mulai dengan Upload Foto.</p>
         <div class="hero-actions">
           <a class="btn hero-btn" href="#/upload" data-icon="upload">Upload Foto</a>
-          <button id="btn-generate" class="btn hero-btn solid" type="button" data-icon="file">Generate PDF</button>
+          <button id="btn-camera-home" class="btn hero-btn" type="button" data-icon="camera">Ambil Foto</button>
+          <button id="btn-generate" class="btn hero-btn solid wide" type="button" data-icon="file">Generate PDF</button>
         </div>
       </div>
-      <p id="dash-storage" class="muted small storage-line"></p>
 
-      <nav class="menu" aria-label="Menu utama">
+      <nav class="menu" aria-label="Menu proyek">
         <a class="menu-item" href="#/manage">
           <span class="menu-icon" data-icon="images"></span>
-          <span class="menu-text"><strong>Kelola Foto</strong><small>Edit waktu, ganti, hapus, atur urutan</small></span>
+          <span class="menu-text"><strong>Kelola Foto</strong><small>Keterangan, waktu, ganti, hapus, urutan</small></span>
           <span class="menu-chev" data-icon="chevron"></span>
         </a>
         <a class="menu-item" href="#/settings">
@@ -71,21 +114,7 @@
           <span class="menu-text"><strong>Pengaturan PDF</strong><small>Judul, logo, foto per halaman, margin</small></span>
           <span class="menu-chev" data-icon="chevron"></span>
         </a>
-        <a class="menu-item" href="#/backup">
-          <span class="menu-icon" data-icon="archive"></span>
-          <span class="menu-text"><strong>Backup dan Restore</strong><small>Simpan atau pulihkan data proyek</small></span>
-          <span class="menu-chev" data-icon="chevron"></span>
-        </a>
       </nav>
-
-      <button id="btn-install" class="btn tonal install" type="button" data-icon="download" hidden>Pasang aplikasi ke layar utama</button>
-
-      <div class="card fx-card">
-        <h2 class="card-title"><span data-icon="bell" aria-hidden="true"></span>Getar dan suara</h2>
-        <label class="switch"><input id="fx-vibrate" type="checkbox"><span>Getar<small id="fx-vibrate-note" class="muted"></small></span></label>
-        <label class="switch"><input id="fx-sound" type="checkbox"><span>Suara<small id="fx-sound-note" class="muted"></small></span></label>
-      </div>
-      <p class="privacy"><span data-icon="shield" aria-hidden="true"></span><span>Semua foto diproses dan disimpan di perangkat ini. Tidak ada yang dikirim ke server.</span></p>
     </section>
 
     <!-- Upload Foto -->
@@ -95,7 +124,9 @@
         <h2>Pilih foto dari galeri</h2>
         <p class="muted">JPG, PNG, atau WebP. Bisa memilih banyak foto sekaligus. Kualitas asli foto dipertahankan.</p>
         <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple hidden>
+        <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
         <button id="btn-pick" class="btn filled big" type="button" data-icon="image">Pilih Foto dari Galeri</button>
+        <button id="btn-camera" class="btn tonal big" type="button" data-icon="camera">Ambil Foto dengan Kamera</button>
         <p class="muted small dz-hint">Di komputer, foto juga bisa diseret ke kotak ini.</p>
       </div>
 
@@ -241,7 +272,7 @@
     <section id="view-backup" class="view" data-title="Backup dan Restore" hidden>
       <div class="card">
         <h2 class="card-title"><span data-icon="archive" aria-hidden="true"></span>Backup</h2>
-        <p class="muted">Simpan salinan proyek aktif: foto, urutan, timestamp, logo, dan pengaturan PDF. Lakukan secara rutin, karena data hanya tersimpan di browser ini dan bisa hilang jika data aplikasi dibersihkan.</p>
+        <p class="muted">Simpan salinan <strong>seluruh proyek</strong> (aktif dan arsip): foto, keterangan, urutan, timestamp, logo, dan pengaturan PDF. Lakukan secara rutin, karena data hanya tersimpan di browser ini dan bisa hilang jika data aplikasi dibersihkan.</p>
         <p id="backup-size" class="muted small"></p>
         <div class="btn-row">
           <button id="btn-backup-zip" class="btn filled" type="button" data-icon="archive">Simpan ZIP (disarankan)</button>
@@ -252,7 +283,7 @@
 
       <div class="card">
         <h2 class="card-title"><span data-icon="restore" aria-hidden="true"></span>Restore</h2>
-        <p class="muted">Pulihkan dari file ZIP atau JSON hasil backup aplikasi ini. Anda akan diminta konfirmasi sebelum proyek aktif diganti.</p>
+        <p class="muted">Pulihkan dari file ZIP atau JSON hasil backup aplikasi ini. Proyek di file ditambahkan ke daftar; proyek yang sudah ada dengan ID sama akan diganti isinya setelah Anda konfirmasi. Proyek lain tidak disentuh.</p>
         <input id="restore-input" type="file" accept=".zip,.json,application/zip,application/json" hidden>
         <button id="btn-restore" class="btn tonal" type="button" data-icon="restore">Pilih File Backup</button>
       </div>
@@ -263,14 +294,36 @@
       </div>
     </section>
 
+    <!-- Pengaturan aplikasi -->
+    <section id="view-app" class="view" data-title="Pengaturan Aplikasi" hidden>
+      <button id="btn-install" class="btn tonal install" type="button" data-icon="download" hidden>Pasang aplikasi ke layar utama</button>
+
+      <div class="card fx-card">
+        <h2 class="card-title"><span data-icon="bell" aria-hidden="true"></span>Getar dan suara</h2>
+        <label class="switch"><input id="fx-vibrate" type="checkbox"><span>Getar<small id="fx-vibrate-note" class="muted"></small></span></label>
+        <label class="switch"><input id="fx-sound" type="checkbox"><span>Suara<small id="fx-sound-note" class="muted"></small></span></label>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span data-icon="archive" aria-hidden="true"></span>Penyimpanan</h2>
+        <p id="dash-storage" class="muted small"></p>
+        <p class="muted small">Foto disimpan di browser perangkat ini. Lakukan Backup secara rutin, terutama sebelum membersihkan data browser.</p>
+      </div>
+      <p class="privacy"><span data-icon="shield" aria-hidden="true"></span><span>Semua foto diproses dan disimpan di perangkat ini. Tidak ada yang dikirim ke server.</span></p>
+    </section>
+
   </main>
 
   <nav class="navbar" id="navbar" aria-label="Navigasi utama">
-    <a class="nav-item" href="#/" data-route=""><span class="nav-ind" data-icon="home"></span><span class="nav-label">Beranda</span></a>
-    <a class="nav-item" href="#/upload" data-route="upload"><span class="nav-ind" data-icon="upload"></span><span class="nav-label">Upload</span></a>
-    <a class="nav-item" href="#/manage" data-route="manage"><span class="nav-ind" data-icon="images"><span id="nav-count" class="nav-badge" hidden>0</span></span><span class="nav-label">Foto</span></a>
-    <a class="nav-item" href="#/settings" data-route="settings"><span class="nav-ind" data-icon="sliders"></span><span class="nav-label">PDF</span></a>
-    <a class="nav-item" href="#/backup" data-route="backup"><span class="nav-ind" data-icon="archive"></span><span class="nav-label">Backup</span></a>
+    <a class="nav-item g" href="#/" data-route=""><span class="nav-ind" data-icon="folder"></span><span class="nav-label">Proyek</span></a>
+    <a class="nav-item g" href="#/backup" data-route="backup"><span class="nav-ind" data-icon="archive"></span><span class="nav-label">Backup</span></a>
+    <a class="nav-item g" href="#/app" data-route="app"><span class="nav-ind" data-icon="settings"></span><span class="nav-label">Pengaturan</span></a>
+
+    <a class="nav-item p" href="#/" data-route=""><span class="nav-ind" data-icon="folder"></span><span class="nav-label">Proyek</span></a>
+    <a class="nav-item p" href="#/project" data-route="project"><span class="nav-ind" data-icon="home"></span><span class="nav-label">Ringkasan</span></a>
+    <a class="nav-item p" href="#/upload" data-route="upload"><span class="nav-ind" data-icon="upload"></span><span class="nav-label">Tambah</span></a>
+    <a class="nav-item p" href="#/manage" data-route="manage"><span class="nav-ind" data-icon="images"><span id="nav-count" class="nav-badge" hidden>0</span></span><span class="nav-label">Foto</span></a>
+    <a class="nav-item p" href="#/settings" data-route="settings"><span class="nav-ind" data-icon="sliders"></span><span class="nav-label">PDF</span></a>
   </nav>
 </div>
 
@@ -319,6 +372,34 @@
       <button type="submit" id="edit-save" class="btn filled" data-icon="check">Simpan</button>
     </footer>
   </form>
+</dialog>
+
+<!-- Dialog buat / ubah nama proyek -->
+<dialog id="dlg-project" class="dialog small">
+  <form id="project-form" autocomplete="off">
+    <header class="dlg-head"><h2 id="project-dlg-title">Buat Proyek</h2></header>
+    <div class="dlg-body">
+      <label class="field"><span>Nama proyek</span>
+        <input id="project-name" type="text" maxlength="60" placeholder="Mis. Pengiriman Koran 30 November" enterkeyhint="done" required></label>
+      <p id="project-dlg-note" class="muted small">Tanggal pembuatan dicatat otomatis.</p>
+    </div>
+    <footer class="dlg-foot">
+      <span class="spacer"></span>
+      <button type="button" id="project-cancel" class="btn text">Batal</button>
+      <button type="submit" id="project-save" class="btn filled" data-icon="check">Simpan</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- Menu proyek (lembar bawah) -->
+<dialog id="dlg-menu" class="dialog small">
+  <div class="dlg-head"><h2 id="menu-title">Proyek</h2>
+    <button type="button" id="menu-close" class="icon-btn" aria-label="Tutup" data-icon="close"></button></div>
+  <div class="dlg-body menu-actions">
+    <button type="button" id="menu-rename" class="btn tonal menu-act" data-icon="edit">Edit Nama</button>
+    <button type="button" id="menu-archive" class="btn tonal menu-act" data-icon="archive">Arsipkan</button>
+    <button type="button" id="menu-delete" class="btn tonal menu-act danger-soft" data-icon="trash">Hapus Proyek</button>
+  </div>
 </dialog>
 
 <!-- Dialog konfirmasi -->

@@ -381,6 +381,48 @@ fieldset:disabled { opacity: .45; }
 .fx-card .switch input:disabled + span { opacity: .6; }
 .hint-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 
+
+/* ---------- Proyek (multi-project) ---------- */
+body.ctx-global .nav-item.p { display: none; }
+body.ctx-project .nav-item.g { display: none; }
+.appbar-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.appbar h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appbar-sub { font-size: .76rem; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.segmented.two { grid-template-columns: repeat(2, 1fr); }
+
+.project-list { display: flex; flex-direction: column; gap: 12px; }
+@media (min-width: 760px) { .project-list { display: grid; grid-template-columns: 1fr 1fr; } }
+.proj-card { display: flex; align-items: flex-start; background: var(--surface-card); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+.proj-main { flex: 1; min-width: 0; display: flex; gap: 14px; align-items: center; padding: 14px 4px 14px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius); }
+.proj-ico { display: flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); font-size: 1.45rem; }
+.proj-card.archived .proj-ico { background: var(--surface-variant); color: var(--on-surface-variant); }
+.proj-info { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.proj-name { font-size: 1.05rem; font-weight: 650; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.proj-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.proj-dates { font-size: .78rem; color: var(--on-surface-variant); line-height: 1.4; }
+.proj-menu { flex: none; margin: 6px 6px 0 0; }
+.chip-status { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 10px; font-size: .74rem; font-weight: 700; background: var(--surface-variant); color: var(--on-surface-variant); }
+.chip-status .ico { width: 1em; height: 1em; }
+.chip-status.ok { background: var(--ok-container); color: var(--ok); }
+.chip-status.warn { background: var(--warn-container); color: var(--warn); }
+.chip-status.count { background: var(--primary-container); color: var(--on-primary-container); }
+
+.ws-head { gap: 10px; }
+.ws-title { display: flex; align-items: center; gap: 12px; }
+.ws-icon { display: flex; align-items: center; justify-content: center; flex: none; width: 46px; height: 46px; border-radius: 14px; background: var(--primary-container); color: var(--on-primary-container); font-size: 1.3rem; }
+.ws-name-box { flex: 1; min-width: 0; }
+.ws-name { font-size: 1.15rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.ws-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.banner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 12px; border-radius: 14px; background: var(--warn-container); color: var(--warn); font-size: .88rem; font-weight: 550; }
+.banner > span:nth-child(2) { flex: 1 1 160px; }
+.hero-btn.wide { flex: 1 1 100%; }
+
+.menu-actions { display: flex; flex-direction: column; gap: 10px; padding-bottom: 18px; }
+.menu-act { justify-content: flex-start; min-height: 52px; font-size: 1rem; }
+.btn.danger-soft { background: var(--error-container); color: var(--error); }
+@media (prefers-color-scheme: dark) { .btn.danger-soft { color: #ffdad6; } }
+.storage-line.low { color: var(--error); font-weight: 600; }
+
 /* ---------- Toolbar pratinjau cetak ---------- */
 .print-toolbar .btn.text { color: var(--on-surface); }
 

@@ -12,7 +12,7 @@
   'use strict';
 
   var APP_ID = 'dokumentasi-pengiriman';
-  var VERSION = 1;
+  var VERSION = 2; // 2 = banyak proyek dalam satu backup; versi 1 (satu proyek) tetap bisa dipulihkan
 
   function fail(msg) {
     var e = new Error(msg);
@@ -34,6 +34,12 @@
 
   function projectMeta(project) {
     return {
+      id: project.id || null,
+      status: project.status === 'archived' ? 'archived' : 'active',
+      archivedAt: project.archivedAt || null,
+      pdfGeneratedAt: project.pdfGeneratedAt || null,
+      pdfPages: project.pdfPages || null,
+      pdfPhotoCount: project.pdfPhotoCount || null,
       projectName: project.projectName,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
@@ -255,19 +261,24 @@
     return { fileName: logo.fileName, mime: logo.mime, width: logo.width, height: logo.height, file: file || null };
   }
 
-  function exportZip(project, photos, onProgress) {
+  function slug(name) {
+    return String(name || 'proyek').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'proyek';
+  }
+
+  /* Entri ZIP satu proyek: <prefix>project.json, settings.json, logo/, photos/ */
+  function zipEntriesFor(project, photos, prefix) {
     var list = photos.map(function (p, i) {
       var name = String(i + 1).padStart(3, '0') + '_' + safeName(p.fileName, p.mime);
       var meta = photoMeta(p);
       meta.file = 'photos/' + name;
-      return { meta: meta, blob: p.imageBlob, name: meta.file };
+      return { meta: meta, blob: p.imageBlob, name: prefix + meta.file };
     });
     var pm = projectMeta(project);
     var logoEntry = null;
     if (project.logo && project.logo.blob) {
       var lname = 'logo/logo.' + global.Photo.extFor(project.logo.mime);
       pm.logo = logoMeta(project.logo, lname);
-      logoEntry = { name: lname, blob: project.logo.blob };
+      logoEntry = { name: prefix + lname, blob: project.logo.blob };
     }
     var projectJson = JSON.stringify({
       app: APP_ID, format: 'zip', version: VERSION,
@@ -276,43 +287,58 @@
       photos: list.map(function (x) { return x.meta; })
     }, null, 2);
     var settingsJson = JSON.stringify(project.pdfSettings, null, 2);
-    var entries = [
-      { name: 'project.json', text: projectJson },
-      { name: 'settings.json', text: settingsJson }
+    return [
+      { name: prefix + 'project.json', text: projectJson },
+      { name: prefix + 'settings.json', text: settingsJson }
     ].concat(logoEntry ? [logoEntry] : [], list.map(function (x) { return { name: x.name, blob: x.blob }; }));
+  }
+
+  /* items: [{ project, photos }] — seluruh proyek dalam satu ZIP, tiap proyek di foldernya sendiri. */
+  function exportZip(items, onProgress) {
+    var index = [];
+    var entries = [];
+    items.forEach(function (it, i) {
+      var folder = 'projects/' + String(i + 1).padStart(2, '0') + '_' + slug(it.project.projectName) + '/';
+      index.push({ folder: folder, id: it.project.id, name: it.project.projectName, status: it.project.status === 'archived' ? 'archived' : 'active', photos: it.photos.length });
+      entries = entries.concat(zipEntriesFor(it.project, it.photos, folder));
+    });
+    var manifest = JSON.stringify({ app: APP_ID, format: 'zip', version: VERSION, exportedAt: new Date().toISOString(), projects: index }, null, 2);
+    entries.unshift({ name: 'backup.json', text: manifest });
     return buildZip(entries, onProgress).then(function (blob) {
       return { blob: blob, filename: baseName() + '.zip' };
     });
   }
 
-  function exportJson(project, photos, onProgress) {
-    var logoP = (project.logo && project.logo.blob) ? blobToBase64(project.logo.blob) : Promise.resolve(null);
-    return logoP.then(function (logoB64) {
-      return exportJsonWith(project, photos, onProgress, logoB64);
-    });
-  }
-
-  function exportJsonWith(project, photos, onProgress, logoB64) {
-    var pm = projectMeta(project);
-    if (logoB64) {
-      pm.logo = logoMeta(project.logo);
-      pm.logo.dataBase64 = logoB64;
-    }
-    var head = JSON.stringify({
-      app: APP_ID, format: 'json', version: VERSION,
-      exportedAt: new Date().toISOString(),
-      project: pm
-    });
-    var parts = [head.slice(0, -1) + ',"photos":['];
+  /* items: [{ project, photos }] — satu file JSON mandiri berisi semua proyek (foto Base64). */
+  function exportJson(items, onProgress) {
+    var total = 0;
+    items.forEach(function (it) { total += it.photos.length; });
+    var done = 0;
+    var parts = ['{"app":' + JSON.stringify(APP_ID) + ',"format":"json","version":' + VERSION +
+      ',"exportedAt":' + JSON.stringify(new Date().toISOString()) + ',"projects":['];
     var chain = Promise.resolve();
-    photos.forEach(function (p, i) {
+    items.forEach(function (it, pi) {
       chain = chain.then(function () {
-        return blobToBase64(p.imageBlob).then(function (b64) {
-          var meta = photoMeta(p);
-          meta.dataBase64 = b64;
-          parts.push((i ? ',' : '') + JSON.stringify(meta));
-          if (onProgress) onProgress(i + 1, photos.length);
-          return tick();
+        var project = it.project;
+        var logoP = (project.logo && project.logo.blob) ? blobToBase64(project.logo.blob) : Promise.resolve(null);
+        return logoP.then(function (logoB64) {
+          var pm = projectMeta(project);
+          if (logoB64) { pm.logo = logoMeta(project.logo); pm.logo.dataBase64 = logoB64; }
+          parts.push((pi ? ',' : '') + '{"project":' + JSON.stringify(pm) + ',"photos":[');
+          var inner = Promise.resolve();
+          it.photos.forEach(function (p, i) {
+            inner = inner.then(function () {
+              return blobToBase64(p.imageBlob).then(function (b64) {
+                var meta = photoMeta(p);
+                meta.dataBase64 = b64;
+                parts.push((i ? ',' : '') + JSON.stringify(meta));
+                done++;
+                if (onProgress) onProgress(done, total);
+                return tick();
+              });
+            });
+          });
+          return inner.then(function () { parts.push(']}'); });
         });
       });
     });
@@ -361,7 +387,7 @@
   }
 
   /* Memeriksa foto (decode + thumbnail + ukuran) lalu menyusun hasil terstaging. */
-  function stage(kind, doc, exportedAt, loadBlob, onProgress) {
+  function checkDoc(doc) {
     if (!doc || typeof doc !== 'object' || doc.app !== APP_ID) {
       throw fail('File ini bukan backup dari aplikasi Dokumentasi Pengiriman.');
     }
@@ -371,6 +397,10 @@
     if (!doc.project || typeof doc.project !== 'object' || !Array.isArray(doc.photos)) {
       throw fail('Struktur file backup tidak lengkap atau rusak.');
     }
+  }
+
+  function stage(kind, doc, exportedAt, loadBlob, onProgress) {
+    checkDoc(doc);
 
     var out = [];
     var skipped = [];
@@ -438,8 +468,15 @@
         source: kind === 'zip' ? 'ZIP' : 'JSON',
         exportedAt: exportedAt || doc.exportedAt || null,
         project: {
-          projectName: typeof pm.projectName === 'string' && pm.projectName ? pm.projectName : 'Proyek Aktif',
+          id: typeof pm.id === 'string' && pm.id ? pm.id : null,
+          projectName: typeof pm.projectName === 'string' && pm.projectName ? pm.projectName.slice(0, 60) : 'Proyek',
           createdAt: num(pm.createdAt, Date.now()),
+          updatedAt: num(pm.updatedAt, null),
+          status: pm.status === 'archived' ? 'archived' : 'active',
+          archivedAt: num(pm.archivedAt, null),
+          pdfGeneratedAt: num(pm.pdfGeneratedAt, null),
+          pdfPages: num(pm.pdfPages, null),
+          pdfPhotoCount: num(pm.pdfPhotoCount, null),
           pdfSettings: global.PDF.normalizeSettings(pm.pdfSettings)
         },
         photos: out,
@@ -451,51 +488,87 @@
     });
   }
 
-  function parse(file, onProgress) {
+  /* Tahap 1: baca daftar proyek di dalam file TANPA memeriksa foto dan tanpa menyentuh database.
+   * Mengembalikan { kind, items:[{ name, id, status, photoCount }], _docs } untuk loadProject(). */
+  function scan(file) {
     return sniffBackupKind(file).then(function (kind) {
       if (kind === 'zip') {
         return readZipDirectory(file).then(function (entries) {
-          var projEntry = entries.filter(function (e) { return /(^|\/)project\.json$/.test(e.name); })[0];
-          if (!projEntry) throw fail('project.json tidak ditemukan di dalam ZIP. Pastikan ini backup dari aplikasi ini.');
-          var prefix = projEntry.name.slice(0, projEntry.name.length - 'project.json'.length);
+          var projEntries = entries.filter(function (e) { return /(^|\/)project\.json$/.test(e.name); });
+          if (!projEntries.length) throw fail('project.json tidak ditemukan di dalam ZIP. Pastikan ini backup dari aplikasi ini.');
           var byName = {};
           entries.forEach(function (e) { byName[e.name] = e; });
-          return readZipEntry(file, projEntry).then(function (b) { return b.text(); }).then(function (txt) {
-            var doc;
-            try { doc = JSON.parse(txt); } catch (e) { throw fail('project.json di dalam ZIP rusak.'); }
-            var settingsEntry = byName[prefix + 'settings.json'];
-            var needSettings = doc && doc.project && !doc.project.pdfSettings && settingsEntry;
-            var settingsPromise = needSettings
-              ? readZipEntry(file, settingsEntry).then(function (b) { return b.text(); }).then(function (t) {
-                  try { doc.project.pdfSettings = JSON.parse(t); } catch (e) { /* pakai default */ }
-                })
-              : Promise.resolve();
-            return settingsPromise.then(function () {
-              return stage('zip', doc, null, function (raw) {
-                var path = typeof raw.file === 'string' ? raw.file : '';
-                var entry = byName[prefix + path] || byName[path];
-                if (!entry) throw new Error('kosong');
-                return readZipEntry(file, entry);
-              }, onProgress);
+          var docs = [];
+          var chain = Promise.resolve();
+          projEntries.forEach(function (pe) {
+            chain = chain.then(function () {
+              var prefix = pe.name.slice(0, pe.name.length - 'project.json'.length);
+              return readZipEntry(file, pe).then(function (b) { return b.text(); }).then(function (txt) {
+                var doc;
+                try { doc = JSON.parse(txt); } catch (e) { throw fail('project.json di dalam ZIP rusak.'); }
+                checkDoc(doc);
+                var se = byName[prefix + 'settings.json'];
+                var pre = (!doc.project.pdfSettings && se)
+                  ? readZipEntry(file, se).then(function (b) { return b.text(); }).then(function (t) {
+                      try { doc.project.pdfSettings = JSON.parse(t); } catch (e) { /* pakai default */ }
+                    })
+                  : Promise.resolve();
+                return pre.then(function () { docs.push({ doc: doc, prefix: prefix }); });
+              });
             });
           });
+          return chain.then(function () { return { kind: 'zip', file: file, byName: byName, docs: docs }; });
         });
       }
       return file.text().then(function (txt) {
-        var doc;
-        try { doc = JSON.parse(txt); } catch (e) { throw fail('File backup tidak valid (bukan JSON atau ZIP yang benar).'); }
-        return stage('json', doc, null, function (raw) {
-          if (typeof raw.dataBase64 !== 'string' || !raw.dataBase64) throw new Error('kosong');
-          return base64ToBlob(raw.dataBase64, raw.mime || 'image/jpeg');
-        }, onProgress);
+        var root;
+        try { root = JSON.parse(txt); } catch (e) { throw fail('File backup tidak valid (bukan JSON atau ZIP yang benar).'); }
+        if (!root || typeof root !== 'object' || root.app !== APP_ID) throw fail('File ini bukan backup dari aplikasi Dokumentasi Pengiriman.');
+        var list = Array.isArray(root.projects)
+          ? root.projects.map(function (it) { return { app: root.app, version: root.version, project: it && it.project, photos: it && it.photos }; })
+          : [root]; // format lama: satu proyek
+        list.forEach(checkDoc);
+        return { kind: 'json', docs: list.map(function (d) { return { doc: d, prefix: '' }; }) };
       });
+    }).then(function (sc) {
+      sc.items = sc.docs.map(function (d) {
+        var pm = d.doc.project;
+        return {
+          name: typeof pm.projectName === 'string' && pm.projectName ? pm.projectName.slice(0, 60) : 'Proyek',
+          id: typeof pm.id === 'string' && pm.id ? pm.id : null,
+          status: pm.status === 'archived' ? 'archived' : 'active',
+          photoCount: d.doc.photos.length
+        };
+      });
+      return sc;
+    });
+  }
+
+  /* Tahap 2: periksa foto satu proyek (decode + thumbnail) lalu kembalikan data terstaging. */
+  function loadProject(sc, index, onProgress) {
+    var d = sc.docs[index];
+    if (!d) return Promise.reject(fail('Proyek tidak ditemukan di file backup.'));
+    return Promise.resolve().then(function () {
+      if (sc.kind === 'zip') {
+        return stage('zip', d.doc, null, function (raw) {
+          var path = typeof raw.file === 'string' ? raw.file : '';
+          var entry = sc.byName[d.prefix + path] || sc.byName[path];
+          if (!entry) throw new Error('kosong');
+          return readZipEntry(sc.file, entry);
+        }, onProgress);
+      }
+      return stage('json', d.doc, null, function (raw) {
+        if (typeof raw.dataBase64 !== 'string' || !raw.dataBase64) throw new Error('kosong');
+        return base64ToBlob(raw.dataBase64, raw.mime || 'image/jpeg');
+      }, onProgress);
     });
   }
 
   global.Backup = {
     exportZip: exportZip,
     exportJson: exportJson,
-    parse: parse,
+    scan: scan,
+    loadProject: loadProject,
     download: download,
     // diekspos agar bisa diuji
     _buildZip: buildZip,

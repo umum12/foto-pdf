@@ -28,14 +28,28 @@ Setelah dibuka sekali dengan internet, aplikasi bisa dipakai tanpa koneksi.
 
 ## Cara memakai
 
-1. Simpan foto dari WhatsApp ke galeri HP.
-2. Buka aplikasi → **Upload Foto** → pilih 20–40 foto sekaligus.
-3. **Kelola Foto**: periksa timestamp, edit, ganti, hapus, dan atur urutan (tombol naik/turun, atau seret di desktop; kolom **Posisi urutan** di dialog Edit untuk memindahkan jauh).
-4. **Pengaturan PDF**: isi judul dan tagline, unggah **logo perusahaan** (lihat bagian di bawah), pilih jumlah foto per halaman (**1–24**, lewat tombol −/+, slider, atau pilihan cepat), margin, border, dan tampil/sembunyi timestamp. Pratinjau mini menunjukkan susunan halaman yang akan dicetak.
-5. **Generate PDF**: aplikasi menyusun halaman lalu membuka pratinjau cetak bawaan browser. Pilih **Save as PDF** (atau printer fisik), kertas **A4**, orientasi **Portrait**, skala **100%**.
-6. Kirim PDF ke PC lewat WhatsApp, kabel data, atau cara lain, lalu cetak.
+Prinsipnya: **1 proyek = 1 PDF**. Setiap proyek punya foto, keterangan, pengaturan PDF, dan logo sendiri; data antarproyek terpisah.
 
-Tombol **Kembali ke aplikasi** ada di layar pratinjau; proyek tidak hilang. Tombol **Cetak / Simpan PDF** membuka ulang dialog cetak bila tertutup.
+1. Halaman utama adalah **daftar proyek**. Ketuk **+ Buat Proyek**, isi nama (tanggal dibuat otomatis). Kartu proyek menampilkan nama, jumlah foto, tanggal dibuat, terakhir diperbarui, dan status PDF.
+2. Ketuk kartu untuk membuka **ruang kerja** proyek. Tombol panah di kiri atas kembali ke daftar. Menu titik tiga (di kartu maupun ruang kerja): **Edit Nama**, **Arsipkan**, **Hapus Proyek**.
+3. **Upload Foto** dari galeri (pilih 20–40 foto sekaligus) atau **Ambil Foto** dengan kamera. Foto selalu masuk ke proyek yang sedang dibuka.
+4. **Kelola Foto**: periksa timestamp, edit keterangan dan waktu, ganti, hapus, dan atur urutan (tombol naik/turun, atau seret di desktop; kolom **Posisi urutan** di dialog Edit untuk memindahkan jauh).
+5. **Pengaturan PDF**: judul dan tagline, **logo perusahaan**, foto per halaman (**1–24**), margin, border, tampil/sembunyi timestamp. Proyek baru meniru pengaturan dan logo proyek yang terakhir diubah; foto tidak pernah ikut disalin.
+6. **Generate PDF**: seluruh foto proyek menjadi satu dokumen. Aplikasi menyusun halaman lalu membuka pratinjau cetak browser; pilih **Save as PDF**, kertas **A4**, **Portrait**, skala **100%**. Setelah foto, keterangan, atau timestamp diubah, generate ulang untuk memperbarui PDF.
+
+Tombol **Kembali ke aplikasi** ada di layar pratinjau; proyek tidak hilang.
+
+### Status PDF
+
+- **Belum Dibuat**: PDF belum pernah dibuat.
+- **Sudah Dibuat**: dialog cetak ditutup setelah Generate dan belum ada perubahan sesudahnya.
+- **Perlu Diperbarui**: ada foto/keterangan/timestamp/pengaturan yang berubah setelah PDF terakhir.
+
+Catatan: browser tidak memberi tahu apakah berkas benar-benar disimpan, jadi status dicatat saat dialog cetak ditutup. Aplikasi tidak menyimpan salinan PDF; PDF dibuat ulang dari data proyek kapan saja.
+
+### Arsip
+
+**Arsipkan** memindahkan proyek ke tab **Arsip**. Foto dan datanya tetap tersimpan dan proyek bisa dibuka lagi; **Aktifkan Kembali** mengembalikannya ke daftar aktif. **Hapus Proyek** menghapus permanen proyek beserta fotonya setelah konfirmasi.
 
 ## Keterangan foto (opsional)
 
@@ -72,11 +86,12 @@ Waktu ditampilkan pada zona **Asia/Jakarta** dengan format `28 November 2026 | 0
 
 ## Backup dan Restore
 
-Data hanya tersimpan di browser perangkat ini. Lakukan backup rutin; data bisa hilang bila data situs/aplikasi dibersihkan.
+Data hanya tersimpan di browser perangkat ini. Lakukan backup rutin; data bisa hilang bila data situs/aplikasi dibersihkan. Backup mencakup **seluruh proyek** (aktif dan arsip).
 
-- **ZIP (disarankan):** berisi `project.json`, `settings.json`, folder `photos/` dengan foto sebagai file terpisah, dan `logo/` bila ada logo.
-- **JSON:** satu file mandiri, foto dalam Base64 (ukuran lebih besar sekitar sepertiga).
-- **Restore:** pilih file ZIP atau JSON. Struktur divalidasi, foto yang rusak dilewati dan dilaporkan, dan **konfirmasi selalu diminta** sebelum proyek aktif diganti. Restore bersifat atomik: bila gagal, data lama tidak berubah.
+- **ZIP (disarankan):** `backup.json` di root, dan satu folder per proyek `projects/NN_nama/` berisi `project.json`, `settings.json`, `photos/` (foto sebagai file terpisah), dan `logo/` bila ada.
+- **JSON:** satu file mandiri, foto dalam Base64 (sekitar sepertiga lebih besar). Dibatasi 150 MB; di atas itu gunakan ZIP.
+- **Restore:** pilih file ZIP atau JSON. Dialog konfirmasi mencantumkan tiap proyek di file: proyek baru ditambahkan, proyek dengan ID yang sama **diganti isinya** setelah Anda setuju, proyek lain tidak disentuh. Restore per proyek bersifat atomik, foto rusak dilewati dan dilaporkan. Backup versi lama (satu proyek) tetap bisa dipulihkan sebagai proyek baru.
+- Halaman **Pengaturan** menampilkan pemakaian penyimpanan; peringatan muncul bila hampir penuh.
 
 ## Splash screen, getar, dan suara
 
